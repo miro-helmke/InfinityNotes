@@ -3264,6 +3264,18 @@ export const CanvasWorkspace = () => {
         return;
       }
 
+      if (modifierPressed && event.key.toLowerCase() === 'a' && !isTextInput) {
+        event.preventDefault();
+        const allNodeIds = nodes.map((node) => node.id);
+        if (!allNodeIds.length) {
+          return;
+        }
+
+        setSelectedNodeIds(allNodeIds);
+        setSelectedNodeId(allNodeIds[0] ?? null);
+        return;
+      }
+
       if (modifierPressed && event.key.toLowerCase() === 'v' && !isTextInput) {
         event.preventDefault();
         void handlePasteClipboardNode();
@@ -3297,7 +3309,7 @@ export const CanvasWorkspace = () => {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [editingNodeId, selectedNodeId, selectedNodeIds]);
+  }, [editingNodeId, nodes, selectedNodeId, selectedNodeIds]);
 
   const executeAgentAction = async (
     action: CanvasAgentAction,

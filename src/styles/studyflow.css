@@ -46,6 +46,28 @@ body,
   min-height: 100%;
 }
 
+html,
+body,
+#root,
+#root * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable='true'],
+.sf-allow-select,
+input *,
+textarea *,
+select *,
+[contenteditable='true'] * ,
+.sf-allow-select * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .sf-focus-ring {
   outline: none;
   box-shadow: 0 0 0 4px rgb(var(--color-accent-soft) / 0.45);
