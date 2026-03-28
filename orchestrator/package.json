@@ -1,0 +1,15 @@
+{
+  "name": "studyflow-orchestrator",
+  "private": true,
+  "description": "Local Gemini orchestrator for the StudyFlow desktop app.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "check": "node --check server.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.8.0"
+  }
+}

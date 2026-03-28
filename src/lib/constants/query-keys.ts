@@ -1,0 +1,17 @@
+export const queryKeys = {
+  canvasConnections: ['canvas-connections'] as const,
+  canvasItems: ['canvas-items'] as const,
+  chatContextPins: ['chat-context-pins'] as const,
+  chatMessages: ['chat-messages'] as const,
+  chatThreads: ['chat-threads'] as const,
+  profile: ['profile'] as const,
+  projectMemories: ['project-memories'] as const,
+  projectOverview: ['project-overview'] as const,
+  prompts: ['prompts'] as const,
+  folders: ['folders'] as const,
+  notes: ['notes'] as const,
+  tasks: ['tasks'] as const,
+  pointEvents: ['point-events'] as const,
+  workspaceDefault: ['workspace-default'] as const,
+  workspaces: ['workspaces'] as const,
+};

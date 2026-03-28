@@ -1,0 +1,56 @@
+@import '../styles/studyflow.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-background: 9 13 24;
+    --color-card: 15 23 42;
+    --color-danger: 220 38 38;
+    --color-foreground: 226 232 240;
+    --color-line: 51 65 85;
+    --color-muted: 148 163 184;
+    --color-success: 16 185 129;
+    --color-warning: 245 158 11;
+    font-family: "Segoe UI Variable Text", "SF Pro Text", "IBM Plex Sans", system-ui, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-color: rgb(var(--color-line) / 1);
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: rgb(var(--color-background) / 1);
+    color: rgb(var(--color-foreground) / 1);
+    font-family: "Segoe UI Variable Text", "SF Pro Text", "IBM Plex Sans", system-ui, sans-serif;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  ::selection {
+    background: rgb(var(--color-accent-soft) / 0.55);
+    color: rgb(var(--color-foreground) / 1);
+  }
+}

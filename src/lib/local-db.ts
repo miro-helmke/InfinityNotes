@@ -1,0 +1,61 @@
+import { invoke } from '@tauri-apps/api/core';
+
+export interface LocalSession {
+  profile_id: string;
+  started_at: string;
+}
+
+export interface LocalUserMetadata {
+  display_name?: string | null;
+  username?: string | null;
+}
+
+export interface LocalAuthUser {
+  email: string | null;
+  id: string;
+  user_metadata: LocalUserMetadata;
+}
+
+export interface LocalBootstrapSessionResponse {
+  session: LocalSession;
+  user: LocalAuthUser;
+}
+
+export interface ImportReport {
+  active_profile_id: string;
+  db_path: string;
+  imported_counts: Record<string, number>;
+}
+
+export interface SupabaseImportSnapshot {
+  activities?: unknown[];
+  canvas_connections?: unknown[];
+  canvas_items?: unknown[];
+  chat_context_pins?: unknown[];
+  chat_messages?: unknown[];
+  chat_threads?: unknown[];
+  folders?: unknown[];
+  friendships?: unknown[];
+  migration_warnings?: unknown[];
+  notes?: unknown[];
+  notifications?: unknown[];
+  point_events?: unknown[];
+  profiles?: unknown[];
+  project_memories?: unknown[];
+  project_overviews?: unknown[];
+  prompts?: unknown[];
+  shared_items?: unknown[];
+  tasks?: unknown[];
+  workspaces?: unknown[];
+}
+
+export const bootstrapLocalSession = () =>
+  invoke<LocalBootstrapSessionResponse>('bootstrap_local_session');
+
+export const getLocalDbPath = () => invoke<string>('get_local_db_path');
+
+export const invokeLocalDb = <T>(action: string, payload?: unknown) =>
+  invoke<T>('local_db_execute', { action, payload });
+
+export const importSupabaseSnapshot = (snapshot: SupabaseImportSnapshot) =>
+  invoke<ImportReport>('import_supabase_snapshot', { snapshot });

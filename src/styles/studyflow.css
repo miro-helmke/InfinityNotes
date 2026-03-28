@@ -1,0 +1,98 @@
+:root {
+  color-scheme: dark;
+  --sf-accent: #26a170;
+  --sf-accent-soft: rgba(38, 161, 112, 0.18);
+  --sf-page-top: #0a1020;
+  --sf-page-bottom: #040812;
+  --sf-panel-bg: rgba(10, 16, 30, 0.82);
+  --sf-panel-bg-muted: rgba(8, 13, 25, 0.72);
+  --sf-panel-bg-hero:
+    linear-gradient(135deg, rgba(21, 33, 59, 0.96), rgba(10, 16, 30, 0.92) 58%, rgba(8, 12, 23, 0.96));
+  --sf-field-bg: rgba(8, 14, 28, 0.78);
+  --sf-border: rgba(148, 163, 184, 0.18);
+  --sf-border-strong: rgba(148, 163, 184, 0.32);
+  --sf-shadow: 0 34px 90px -54px rgba(0, 0, 0, 0.82);
+  --sf-shadow-soft: 0 18px 50px -36px rgba(0, 0, 0, 0.65);
+}
+
+body {
+  background:
+    radial-gradient(circle at top left, rgba(var(--color-accent) / 0.18), transparent 28%),
+    radial-gradient(circle at top right, rgba(56, 189, 248, 0.08), transparent 24%),
+    radial-gradient(circle at bottom right, rgba(251, 191, 36, 0.08), transparent 28%),
+    linear-gradient(180deg, var(--sf-page-top), var(--sf-page-bottom));
+  color: rgb(var(--color-foreground) / 1);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+.sf-focus-ring {
+  outline: none;
+  box-shadow: 0 0 0 4px rgb(var(--color-accent-soft) / 0.45);
+}
+
+.sf-glass {
+  border: 1px solid var(--sf-border);
+  background: var(--sf-panel-bg);
+  box-shadow: var(--sf-shadow-soft);
+  backdrop-filter: blur(18px);
+}
+
+.sf-panel {
+  border: 1px solid var(--sf-border);
+  background: var(--sf-panel-bg);
+  box-shadow: var(--sf-shadow-soft);
+  backdrop-filter: blur(18px);
+}
+
+.sf-input {
+  border: 1px solid rgb(var(--color-line) / 0.8);
+  background: var(--sf-field-bg);
+  color: rgb(var(--color-foreground) / 1);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.sf-input::placeholder {
+  color: rgb(var(--color-muted) / 0.78);
+}
+
+.sf-input:hover {
+  border-color: var(--sf-border-strong);
+}
+
+.sf-input:focus {
+  outline: none;
+  border-color: rgb(var(--color-accent) / 0.72);
+  box-shadow: 0 0 0 4px rgb(var(--color-accent-soft) / 0.34);
+}
+
+.sf-chip {
+  border: 1px solid rgb(var(--color-line) / 0.86);
+  background: rgb(var(--color-card) / 0.18);
+  color: rgb(var(--color-foreground) / 0.9);
+}
+
+.sf-divider {
+  border-color: rgb(var(--color-line) / 0.72);
+}
+
+.sf-scrollbar::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.sf-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+}
+
+.sf-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
