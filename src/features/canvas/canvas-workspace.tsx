@@ -3388,7 +3388,6 @@ export const CanvasWorkspace = () => {
     }
 
     setIsRunning(true);
-    setAssistantExpanded(true);
     setAssistantDockCollapsed(false);
     let didReceiveAssistantResponse = false;
 
