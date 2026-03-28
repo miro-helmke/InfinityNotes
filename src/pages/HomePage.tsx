@@ -22,17 +22,22 @@ const createNextProjectTitle = (existingTitles: string[]) => {
   return `${baseTitle} ${nextNumber}`;
 };
 
-export const HomePage = () => {
+export const HomePage = ({ skipSplash = false }: { skipSplash?: boolean }) => {
   const navigate = useNavigate();
   const { isLoading: authLoading, user } = useAuth();
   const workspacesQuery = useWorkspacesQuery();
   const workspaceMutations = useWorkspaceMutations();
-  const [splashComplete, setSplashComplete] = useState(false);
+  const [splashComplete, setSplashComplete] = useState(skipSplash);
   const splashStartedAtRef = useRef(performance.now());
   const workspaces = useMemo(() => workspacesQuery.data ?? [], [workspacesQuery.data]);
   const isLoading = authLoading || workspacesQuery.isLoading;
 
   useEffect(() => {
+    if (skipSplash) {
+      setSplashComplete(true);
+      return;
+    }
+
     const minimumSplashMs = 360;
     let timeoutId: number | null = null;
 
@@ -49,7 +54,7 @@ export const HomePage = () => {
         window.clearTimeout(timeoutId);
       }
     };
-  }, [isLoading]);
+  }, [isLoading, skipSplash]);
 
   const latestWorkspace = useMemo(() => {
     return [...workspaces].sort((left, right) => {

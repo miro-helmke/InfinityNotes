@@ -55,7 +55,13 @@ export const OnboardingPage = () => {
         orchestrator_url: normalizedOrchestratorUrl,
       });
       toast.success('AI setup saved.');
-      navigate('/');
+      navigate('/', {
+        replace: true,
+        state: {
+          skipIntro: true,
+          skipOnboarding: true,
+        },
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'AI setup could not be saved.');
     }
@@ -66,7 +72,13 @@ export const OnboardingPage = () => {
       await appConfigMutation.mutateAsync({
         onboarding_seen: true,
       });
-      navigate('/');
+      navigate('/', {
+        replace: true,
+        state: {
+          skipIntro: true,
+          skipOnboarding: true,
+        },
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Onboarding could not be skipped.');
     }

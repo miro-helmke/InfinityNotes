@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 
 import '@/app/globals.css';
@@ -8,21 +9,47 @@ import { WorkspaceLayout } from '@/app/workspace-layout';
 import { useAppConfigQuery } from '@/hooks/use-studyflow';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { HomePage } from '@/pages/HomePage';
+import { LandingIntroPage } from '@/pages/LandingIntroPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 
 const LandingPage = () => {
   const appConfigQuery = useAppConfigQuery();
+  const location = useLocation();
+  const [introComplete, setIntroComplete] = useState(false);
+  const introStartedAtRef = useRef(performance.now());
+  const skipIntro = Boolean(location.state && (location.state as { skipIntro?: boolean }).skipIntro);
+  const skipOnboarding = Boolean(
+    location.state && (location.state as { skipOnboarding?: boolean }).skipOnboarding,
+  );
 
-  if (appConfigQuery.isLoading) {
-    return <div className="sf-canvas-shell min-h-screen" />;
+  useEffect(() => {
+    if (skipIntro) {
+      setIntroComplete(true);
+      return;
+    }
+
+    const minimumIntroMs = 700;
+    const elapsedMs = performance.now() - introStartedAtRef.current;
+    const remainingMs = Math.max(0, minimumIntroMs - elapsedMs);
+    const timeoutId = window.setTimeout(() => {
+      setIntroComplete(true);
+    }, remainingMs);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [skipIntro]);
+
+  if (!introComplete || appConfigQuery.isLoading) {
+    return <LandingIntroPage />;
   }
 
-  if (!appConfigQuery.data?.is_complete && !appConfigQuery.data?.onboarding_seen) {
+  if (!skipOnboarding && !appConfigQuery.data?.is_complete && !appConfigQuery.data?.onboarding_seen) {
     return <OnboardingPage />;
   }
 
-  return <HomePage />;
+  return <HomePage skipSplash />;
 };
 
 export const App = () => (
