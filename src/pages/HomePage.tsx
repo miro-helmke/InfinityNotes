@@ -117,89 +117,106 @@ export const HomePage = () => {
       </div>
 
       <div
-        className={`relative z-10 mx-auto flex h-screen w-full max-w-[1180px] flex-col overflow-hidden px-4 pb-4 pt-4 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] md:px-6 md:pb-6 md:pt-6 ${
+        className={`relative z-10 mx-auto flex h-screen w-full max-w-[1120px] flex-col overflow-hidden px-4 pb-4 pt-4 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] md:px-5 md:pb-5 md:pt-5 ${
           splashComplete ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
         }`}
       >
-        <section className="sf-canvas-panel mb-4 overflow-hidden rounded-[30px] px-5 py-5 md:px-6 md:py-5">
-          <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
-            <div>
-              <div className="mb-4 flex items-center gap-3">
-                <div className="relative flex h-14 w-14 items-center justify-center rounded-[18px] border border-white/[0.1] bg-white/[0.04] shadow-[0_18px_46px_-26px_rgba(var(--color-accent),0.48)] backdrop-blur-2xl">
-                  <div className="absolute inset-0 rounded-[18px] border border-[color:var(--sf-border)]" />
-                  <div className="absolute inset-[-16px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.18),transparent_70%)] blur-xl" />
+        <section className="sf-canvas-panel mb-3 overflow-hidden rounded-[28px] px-4 py-4 md:px-5 md:py-4">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)] lg:items-center">
+            <div className="min-w-0">
+              <div className="mb-3 flex items-center gap-3">
+                <div className="relative flex h-12 w-12 items-center justify-center rounded-[16px] border border-white/[0.1] bg-white/[0.04] shadow-[0_18px_46px_-26px_rgba(var(--color-accent),0.48)] backdrop-blur-2xl">
+                  <div className="absolute inset-0 rounded-[16px] border border-[color:var(--sf-border)]" />
+                  <div className="absolute inset-[-14px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.18),transparent_70%)] blur-xl" />
                   <img
                     src={studyflowLogo}
                     alt="StudyFlow"
-                    className="relative h-9 w-9 object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.26)]"
+                    className="relative h-8 w-8 object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.26)]"
                   />
                 </div>
                 <div>
                   <div className="text-[12px] font-medium uppercase tracking-[0.32em] text-muted">StudyFlow</div>
-                  <div className="mt-1 text-sm text-muted">Local canvas workspace</div>
+                  <div className="mt-1 text-sm text-muted">Local project workspace</div>
                 </div>
               </div>
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-muted">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[10px] uppercase tracking-[0.28em] text-muted">
                 <Sparkles className="h-3.5 w-3.5 text-[color:var(--sf-accent)]" />
-                Project overview
+                Project hub
               </div>
-              <h1 className="max-w-[640px] text-3xl font-semibold tracking-tight text-foreground md:text-[3.1rem] md:leading-[1.02]">
-                Build your next project with clarity from the very first screen.
+              <h1 className="max-w-[620px] text-[2.4rem] font-semibold tracking-tight text-foreground md:text-[3rem] md:leading-[0.98]">
+                Start fast, stay organized, and jump into the right canvas.
               </h1>
-              <p className="mt-3 max-w-[650px] text-sm leading-6 text-muted md:text-[15px]">
-                Open an existing space or start a fresh one, then shape ideas, notes, tasks, and plans
-                on an infinite canvas built for focused project work.
+              <p className="mt-2.5 max-w-[620px] text-sm leading-6 text-muted md:text-[14px]">
+                Create a fresh project, reopen your latest one, or pick any existing workspace and keep
+                planning without losing context.
               </p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => (latestWorkspace ? handleOpenWorkspace(latestWorkspace.id) : handleCreateWorkspace())}
-                disabled={isLoading || workspaceMutations.createWorkspace.isPending}
-                className="inline-flex items-center justify-between rounded-[22px] border border-white/[0.08] bg-white/[0.04] px-4 py-3.5 text-left transition hover:-translate-y-px hover:border-white/[0.14]"
-              >
-                <div>
-                  <div className="text-sm font-semibold text-foreground">
-                    {latestWorkspace ? 'Continue latest project' : 'Open canvas'}
+            <div className="grid gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => (latestWorkspace ? handleOpenWorkspace(latestWorkspace.id) : handleCreateWorkspace())}
+                  disabled={isLoading || workspaceMutations.createWorkspace.isPending}
+                  className="inline-flex items-center justify-between rounded-[20px] border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-left transition hover:-translate-y-px hover:border-white/[0.14]"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-foreground">
+                      {latestWorkspace ? 'Continue latest project' : 'Open canvas'}
+                    </div>
+                    <div className="mt-1 text-xs leading-5 text-muted">
+                      {latestWorkspace ? latestWorkspace.title : 'Jump into your first workspace.'}
+                    </div>
                   </div>
-                  <div className="mt-1 text-xs leading-5 text-muted">
-                    {latestWorkspace ? latestWorkspace.title : 'Jump into your first workspace.'}
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 text-[color:var(--sf-accent)]" />
-              </button>
+                  <ArrowRight className="h-4 w-4 text-[color:var(--sf-accent)]" />
+                </button>
 
-              <button
-                type="button"
-                onClick={() => void handleCreateWorkspace()}
-                disabled={isLoading || workspaceMutations.createWorkspace.isPending}
-                className="inline-flex items-center justify-between rounded-[22px] border border-[color:var(--sf-accent)] bg-[color:var(--sf-accent-soft)] px-4 py-3.5 text-left transition hover:-translate-y-px"
-              >
-                <div>
-                  <div className="text-sm font-semibold text-foreground">Create new project</div>
-                  <div className="mt-1 text-xs leading-5 text-muted">
-                    Start a fresh infinity canvas for a new plan.
+                <button
+                  type="button"
+                  onClick={() => void handleCreateWorkspace()}
+                  disabled={isLoading || workspaceMutations.createWorkspace.isPending}
+                  className="inline-flex items-center justify-between rounded-[20px] border border-[color:var(--sf-accent)] bg-[color:var(--sf-accent-soft)] px-4 py-3 text-left transition hover:-translate-y-px"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-foreground">Create new project</div>
+                    <div className="mt-1 text-xs leading-5 text-muted">Start a fresh canvas for a new plan.</div>
+                  </div>
+                  <Plus className="h-4 w-4 text-[color:var(--sf-accent)]" />
+                </button>
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="rounded-[18px] border border-white/[0.08] bg-white/[0.03] px-3.5 py-3">
+                  <div className="text-[10px] uppercase tracking-[0.24em] text-muted">Projects</div>
+                  <div className="mt-1.5 text-xl font-semibold text-foreground">{workspaces.length}</div>
+                </div>
+                <div className="rounded-[18px] border border-white/[0.08] bg-white/[0.03] px-3.5 py-3">
+                  <div className="text-[10px] uppercase tracking-[0.24em] text-muted">Latest</div>
+                  <div className="mt-1.5 truncate text-sm font-medium text-foreground">
+                    {latestWorkspace?.title ?? 'No project yet'}
                   </div>
                 </div>
-                <Plus className="h-4 w-4 text-[color:var(--sf-accent)]" />
-              </button>
+                <div className="rounded-[18px] border border-white/[0.08] bg-white/[0.03] px-3.5 py-3">
+                  <div className="text-[10px] uppercase tracking-[0.24em] text-muted">Mode</div>
+                  <div className="mt-1.5 text-sm font-medium text-foreground">Local-first desktop</div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
-        <section className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1.05fr_0.95fr]">
-          <div className="sf-canvas-panel flex min-h-0 flex-col rounded-[28px] p-5 md:p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
+        <section className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1.12fr_0.88fr]">
+          <div className="sf-canvas-panel flex min-h-0 flex-col rounded-[26px] p-4 md:p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-foreground">Projects</h2>
-                <p className="mt-1 text-[13px] text-muted">
+                <h2 className="text-[1.05rem] font-semibold text-foreground">Projects</h2>
+                <p className="mt-1 text-xs text-muted">
                   {user?.user_metadata?.display_name
                     ? `${user.user_metadata.display_name}'s local projects`
                     : 'Your local StudyFlow workspaces'}
                 </p>
               </div>
-              <div className="rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-xs text-muted">
+              <div className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] text-muted">
                 {workspaces.length} {workspaces.length === 1 ? 'project' : 'projects'}
               </div>
             </div>
@@ -209,14 +226,14 @@ export const HomePage = () => {
                 Loading projects...
               </div>
             ) : workspaces.length ? (
-              <div className="sf-scrollbar -mr-2 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-2">
+              <div className="sf-scrollbar -mr-2 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-2">
                 {workspaces
                   .slice()
                   .sort((left, right) => new Date(right.updated_at).getTime() - new Date(left.updated_at).getTime())
                   .map((workspace) => (
                     <div
                       key={workspace.id}
-                      className="group rounded-[22px] border border-white/[0.08] bg-white/[0.03] px-4 py-3.5 transition hover:-translate-y-px hover:border-white/[0.14] hover:bg-white/[0.05]"
+                      className="group rounded-[20px] border border-white/[0.08] bg-white/[0.03] px-4 py-3 transition hover:-translate-y-px hover:border-white/[0.14] hover:bg-white/[0.05]"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <button
@@ -225,7 +242,7 @@ export const HomePage = () => {
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="truncate text-[15px] font-semibold text-foreground">{workspace.title}</div>
-                          <div className="mt-1 text-xs uppercase tracking-[0.24em] text-muted">
+                          <div className="mt-1 text-[11px] uppercase tracking-[0.24em] text-muted">
                             {workspace.is_default ? 'Default project' : 'Project'}
                           </div>
                         </button>
@@ -248,7 +265,7 @@ export const HomePage = () => {
                           </button>
                         </div>
                       </div>
-                      <div className="mt-2.5 flex items-center gap-2 text-xs text-muted">
+                      <div className="mt-2 flex items-center gap-2 text-xs text-muted">
                         <Clock3 className="h-3.5 w-3.5" />
                         Updated {new Date(workspace.updated_at).toLocaleString('en-US', { dateStyle: 'medium' })}
                       </div>
@@ -276,21 +293,36 @@ export const HomePage = () => {
             )}
           </div>
 
-          <div className="sf-canvas-panel flex min-h-0 flex-col rounded-[28px] p-5 md:p-5">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[11px] uppercase tracking-[0.24em] text-muted">
-              Before you enter the canvas
+          <div className="sf-canvas-panel flex min-h-0 flex-col rounded-[26px] p-4 md:p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[10px] uppercase tracking-[0.24em] text-muted">
+                  Quick start
+                </div>
+                <h2 className="mt-3 text-[1.05rem] font-semibold text-foreground">How to use StudyFlow</h2>
+              </div>
             </div>
-            <div className="grid gap-3">
+            <div className="grid gap-2.5">
               {[
-                'Create or reopen a project first so every canvas stays clearly separated.',
-                'Use the AI prompt bar inside a project once you are ready to build notes, tasks, and plans.',
-                'Keep each project focused so playback, auto-connect, and chat context stay clean over time.',
+                {
+                  title: 'Pick a project',
+                  body: 'Open the latest one or create a fresh project for a new canvas.',
+                },
+                {
+                  title: 'Build visually',
+                  body: 'Use notes, tasks, text blocks, and AI playback to shape the board step by step.',
+                },
+                {
+                  title: 'Keep context clean',
+                  body: 'Use separate projects so chats, playback, and structure stay focused.',
+                },
               ].map((item) => (
                 <div
-                  key={item}
-                  className="rounded-[20px] border border-white/[0.08] bg-white/[0.03] px-4 py-4 text-sm leading-6 text-muted"
+                  key={item.title}
+                  className="rounded-[18px] border border-white/[0.08] bg-white/[0.03] px-4 py-3.5"
                 >
-                  {item}
+                  <div className="text-sm font-medium text-foreground">{item.title}</div>
+                  <div className="mt-1.5 text-sm leading-6 text-muted">{item.body}</div>
                 </div>
               ))}
             </div>
