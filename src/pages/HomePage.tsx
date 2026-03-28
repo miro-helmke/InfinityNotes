@@ -121,11 +121,11 @@ export const HomePage = () => {
                 Project overview
               </div>
               <h1 className="max-w-[640px] text-3xl font-semibold tracking-tight text-foreground md:text-[3.1rem] md:leading-[1.02]">
-                Start from a project hub, then enter the canvas when you are ready.
+                Build your next project with clarity from the very first screen.
               </h1>
               <p className="mt-3 max-w-[650px] text-sm leading-6 text-muted md:text-[15px]">
-                Create a new project, reopen an existing workspace, and keep StudyFlow feeling like a
-                proper desktop app instead of dropping straight into the board.
+                Open an existing space or start a fresh one, then shape ideas, notes, tasks, and plans
+                on an infinite canvas built for focused project work.
               </p>
             </div>
 
