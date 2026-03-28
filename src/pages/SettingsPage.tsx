@@ -1,14 +1,50 @@
-import { ArrowLeft, Database, Palette, Save, UserRound, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Database,
+  Monitor,
+  MoonStar,
+  Palette,
+  Save,
+  SunMedium,
+  UserRound,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { GlassCard, Header } from '@/components';
 import { useI18n } from '@/lib/i18n';
 import { getLocalDbPath } from '@/lib/local-db';
 import { useProfileMutation, useProfileQuery } from '@/hooks/use-studyflow';
 import { usePreferencesStore } from '@/store/preferences-store';
 import type { AccentColor, AppThemeMode } from '@/types/domain';
+
+const settingsCardClass =
+  'sf-canvas-panel relative overflow-hidden rounded-[30px] p-5 md:p-6';
+
+const fieldLabelClass = 'text-[11px] font-medium uppercase tracking-[0.24em] text-muted';
+
+const themeOptions: Array<{
+  description: string;
+  icon: typeof Monitor;
+  value: AppThemeMode;
+}> = [
+  {
+    description: 'Follow your device preference.',
+    icon: Monitor,
+    value: 'system',
+  },
+  {
+    description: 'Bright canvas and glass surfaces.',
+    icon: SunMedium,
+    value: 'light',
+  },
+  {
+    description: 'Low-glare workspace for focus.',
+    icon: MoonStar,
+    value: 'dark',
+  },
+];
 
 export const SettingsPage = () => {
   const navigate = useNavigate();
@@ -56,171 +92,199 @@ export const SettingsPage = () => {
   };
 
   return (
-    <div className="mx-auto max-w-[1080px] space-y-4 pb-10">
-      <Header
-        title={text.settings.title}
-        subtitle={text.settings.subtitle}
-        className="top-3"
-        actions={
-          <>
-            <button
-              type="button"
-              onClick={handleClose}
-              className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/10 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-white/20 hover:bg-white/15 dark:text-white"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              {text.common.back}
-            </button>
-            <button
-              type="button"
-              onClick={handleClose}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/10 text-slate-700 transition hover:border-white/20 hover:bg-white/15 dark:text-white"
-              title={text.common.close}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </>
-        }
-      />
+    <div className="relative min-h-screen overflow-hidden px-4 pb-10 pt-6 text-foreground">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute left-[-8%] top-[-10%] h-[360px] w-[360px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.18)_0%,transparent_70%)] blur-3xl" />
+        <div className="absolute bottom-[-18%] right-[-10%] h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.14)_0%,transparent_72%)] blur-3xl" />
+      </div>
 
-      <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <GlassCard className="rounded-[22px] space-y-4" padding="sm">
-          <div className="flex items-center gap-3">
-            <UserRound className="h-5 w-5 text-[color:var(--sf-accent)]" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-950 dark:text-white">
-                {text.settings.localProfileTitle}
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                {text.settings.localProfileDescription}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid gap-3">
-            <label className="grid gap-2">
-              <span className="text-xs font-medium uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                {text.settings.displayName}
-              </span>
-              <input
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                placeholder={text.settings.displayNamePlaceholder}
-                className="h-11 rounded-[18px] border border-white/15 bg-white/10 px-4 text-sm text-slate-950 outline-none transition focus:border-[color:var(--sf-accent)] dark:text-white"
-              />
-            </label>
-
-            <div className="rounded-[18px] border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              {text.settings.localProfileHint}
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={handleSaveProfile}
-              className="inline-flex items-center gap-2 rounded-full bg-[color:var(--sf-accent)] px-4 py-2 text-sm font-semibold text-white shadow-md transition hover:opacity-95"
-            >
-              <Save className="h-4 w-4" />
-              {text.settings.saveName}
-            </button>
-          </div>
-        </GlassCard>
-
-        <GlassCard className="rounded-[22px] space-y-4" padding="sm">
-          <div className="flex items-center gap-3">
-            <Palette className="h-5 w-5 text-[color:var(--sf-accent)]" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-950 dark:text-white">
-                {text.settings.appearanceTitle}
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                {text.settings.appearanceDescription}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid gap-3">
-            <label className="grid gap-2">
-              <span className="text-xs font-medium uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                {text.settings.themeMode}
-              </span>
-              <select
-                value={themeMode}
-                onChange={(event) => setThemeMode(event.target.value as AppThemeMode)}
-                className="h-11 rounded-[18px] border border-white/15 bg-white/10 px-4 text-sm text-slate-950 outline-none transition focus:border-[color:var(--sf-accent)] dark:text-white"
-              >
-                <option value="system">{text.settings.themeModeOptions.system}</option>
-                <option value="light">{text.settings.themeModeOptions.light}</option>
-                <option value="dark">{text.settings.themeModeOptions.dark}</option>
-              </select>
-            </label>
-
-            <div className="grid gap-2">
-              <span className="text-xs font-medium uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                {text.settings.accent}
-              </span>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {accentOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setAccentColor(option.value)}
-                    className={`flex items-center gap-3 rounded-[18px] border px-3.5 py-2.5 text-left transition ${
-                      accentColor === option.value
-                        ? 'border-[color:var(--sf-accent)] bg-white/15'
-                        : 'border-white/15 bg-white/10'
-                    }`}
-                  >
-                    <span
-                      className="h-4 w-4 rounded-full"
-                      style={{ backgroundColor: option.swatch }}
-                    />
-                    <span className="text-sm font-medium text-slate-950 dark:text-white">
-                      {option.label}
-                    </span>
-                  </button>
-                ))}
+      <div className="relative mx-auto flex max-w-[1180px] flex-col gap-4">
+        <section className="sf-canvas-panel overflow-hidden rounded-[34px]">
+          <div className="grid gap-6 px-5 py-5 md:grid-cols-[1.1fr_auto] md:items-start md:px-6 md:py-6">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[color:var(--sf-border)] bg-white/5 px-3 py-1 text-[11px] uppercase tracking-[0.22em] text-muted">
+                <Palette className="h-3.5 w-3.5" />
+                {text.common.settings}
+              </div>
+              <div>
+                <h1 className="text-3xl font-semibold tracking-tight text-foreground">{text.settings.title}</h1>
+                <p className="mt-2 max-w-[720px] text-sm leading-6 text-muted">{text.settings.subtitle}</p>
               </div>
             </div>
-          </div>
 
-          <div className="rounded-[18px] border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            {text.settings.activeRewardsTheme}:
-            <span className="ml-2 font-semibold text-slate-950 dark:text-white">
-              {profileQuery.data?.active_theme ?? 'default'}
-            </span>
-          </div>
-
-          <div className="rounded-[18px] border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            {text.settings.instantApply}
-          </div>
-        </GlassCard>
-
-        <GlassCard className="rounded-[22px] space-y-4 xl:col-span-2" padding="sm">
-          <div className="flex items-center gap-3">
-            <Database className="h-5 w-5 text-[color:var(--sf-accent)]" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-950 dark:text-white">
-                {text.settings.dbTitle}
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                {text.settings.dbDescription}
-              </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleClose}
+                className="sf-canvas-panel-soft inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-foreground transition hover:-translate-y-px"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                {text.common.back}
+              </button>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="sf-canvas-panel-soft inline-flex h-11 w-11 items-center justify-center rounded-full text-foreground transition hover:-translate-y-px"
+                title={text.common.close}
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
           </div>
+        </section>
 
-          <div className="rounded-[18px] border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            {text.settings.dbPath}:
-            <div className="mt-2 break-all font-mono text-xs text-slate-950 dark:text-white">
-              {dbPath || text.settings.loadingPath}
+        <div className="grid gap-4 xl:grid-cols-[0.92fr_1.08fr]">
+          <section className={settingsCardClass}>
+            <div className="mb-5 flex items-start gap-3">
+              <div className="sf-canvas-panel-soft flex h-11 w-11 items-center justify-center rounded-2xl text-[color:var(--sf-accent)]">
+                <UserRound className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">{text.settings.localProfileTitle}</h2>
+                <p className="mt-1 text-sm leading-6 text-muted">{text.settings.localProfileDescription}</p>
+              </div>
             </div>
-          </div>
 
-          <div className="rounded-[18px] border border-white/15 bg-white/10 p-3.5 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            {text.settings.dbLocalNote}
-          </div>
-        </GlassCard>
+            <div className="space-y-4">
+              <label className="grid gap-2.5">
+                <span className={fieldLabelClass}>{text.settings.displayName}</span>
+                <input
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  placeholder={text.settings.displayNamePlaceholder}
+                  className="sf-canvas-input h-12 rounded-[18px] px-4 text-sm"
+                />
+              </label>
+
+              <div className="sf-canvas-panel-soft rounded-[22px] p-4 text-sm leading-6 text-muted">
+                {text.settings.localProfileHint}
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleSaveProfile}
+                  className="inline-flex items-center gap-2 rounded-full bg-[color:var(--sf-accent)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_12px_32px_-18px_rgba(var(--color-accent),0.78)] transition hover:-translate-y-px hover:opacity-95"
+                >
+                  <Save className="h-4 w-4" />
+                  {text.settings.saveName}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className={settingsCardClass}>
+            <div className="mb-5 flex items-start gap-3">
+              <div className="sf-canvas-panel-soft flex h-11 w-11 items-center justify-center rounded-2xl text-[color:var(--sf-accent)]">
+                <Palette className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">{text.settings.appearanceTitle}</h2>
+                <p className="mt-1 text-sm leading-6 text-muted">{text.settings.appearanceDescription}</p>
+              </div>
+            </div>
+
+            <div className="space-y-5">
+              <div className="grid gap-2.5">
+                <span className={fieldLabelClass}>{text.settings.themeMode}</span>
+                <div className="grid gap-2 md:grid-cols-3">
+                  {themeOptions.map((option) => {
+                    const Icon = option.icon;
+                    const isActive = themeMode === option.value;
+                    const label = text.settings.themeModeOptions[option.value];
+
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setThemeMode(option.value)}
+                        className={`rounded-[22px] border p-4 text-left transition ${
+                          isActive
+                            ? 'border-[color:var(--sf-accent)] bg-[color:var(--sf-accent-soft)] shadow-[0_18px_44px_-28px_rgba(var(--color-accent),0.55)]'
+                            : 'sf-canvas-panel-soft hover:-translate-y-px'
+                        }`}
+                      >
+                        <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-[color:var(--sf-accent)]">
+                          <Icon className="h-4.5 w-4.5" />
+                        </div>
+                        <div className="text-sm font-semibold text-foreground">{label}</div>
+                        <div className="mt-1 text-xs leading-5 text-muted">{option.description}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-2.5">
+                <span className={fieldLabelClass}>{text.settings.accent}</span>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {accentOptions.map((option) => {
+                    const isActive = accentColor === option.value;
+
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setAccentColor(option.value)}
+                        className={`flex items-center gap-3 rounded-[18px] border px-4 py-3 text-left transition ${
+                          isActive
+                            ? 'border-[color:var(--sf-accent)] bg-[color:var(--sf-accent-soft)]'
+                            : 'sf-canvas-panel-soft'
+                        }`}
+                      >
+                        <span
+                          className="h-4 w-4 rounded-full shadow-[0_0_0_4px_rgba(255,255,255,0.05)]"
+                          style={{ backgroundColor: option.swatch }}
+                        />
+                        <div>
+                          <div className="text-sm font-medium text-foreground">{option.label}</div>
+                          <div className="text-xs text-muted">Applied instantly across the app.</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="sf-canvas-panel-soft rounded-[22px] p-4 text-sm leading-6 text-muted">
+                  {text.settings.activeRewardsTheme}:
+                  <span className="ml-2 font-semibold text-foreground">
+                    {profileQuery.data?.active_theme ?? 'default'}
+                  </span>
+                </div>
+                <div className="sf-canvas-panel-soft rounded-[22px] p-4 text-sm leading-6 text-muted">
+                  {text.settings.instantApply}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className={`${settingsCardClass} xl:col-span-2`}>
+            <div className="mb-5 flex items-start gap-3">
+              <div className="sf-canvas-panel-soft flex h-11 w-11 items-center justify-center rounded-2xl text-[color:var(--sf-accent)]">
+                <Database className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">{text.settings.dbTitle}</h2>
+                <p className="mt-1 text-sm leading-6 text-muted">{text.settings.dbDescription}</p>
+              </div>
+            </div>
+
+            <div className="grid gap-3">
+              <div className="sf-canvas-panel-soft rounded-[22px] p-4">
+                <div className={fieldLabelClass}>{text.settings.dbPath}</div>
+                <div className="mt-3 break-all rounded-[18px] border border-white/10 bg-black/10 px-4 py-3 font-mono text-xs text-foreground">
+                  {dbPath || text.settings.loadingPath}
+                </div>
+              </div>
+
+              <div className="sf-canvas-panel-soft rounded-[22px] p-4 text-sm leading-6 text-muted">
+                {text.settings.dbLocalNote}
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

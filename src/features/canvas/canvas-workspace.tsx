@@ -158,11 +158,6 @@ const isDuplicateConnectionError = (error: unknown) => {
   return message.includes('canvas_connections_workspace_pair_unique');
 };
 
-const normalizeConnectionPair = (firstId: string, secondId: string) =>
-  firstId.localeCompare(secondId) <= 0
-    ? { sourceId: firstId, targetId: secondId }
-    : { sourceId: secondId, targetId: firstId };
-
 const createNextTitle = (desiredTitle: string, existingTitles: string[]) => {
   const trimmedTitle = desiredTitle.trim();
   if (!trimmedTitle) {
@@ -1494,7 +1489,7 @@ export const CanvasWorkspace = () => {
       });
 
       setSelectedNodeId(canvasItem.id);
-      setEditingNodeId(options?.startEditing === false ? null : canvasItem.id);
+      setEditingNodeId(options?.startEditing ? canvasItem.id : null);
 
       if (options?.recordHistory !== false) {
         const snapshot: CanvasNodeHistorySnapshot = {
@@ -1589,7 +1584,7 @@ export const CanvasWorkspace = () => {
       });
 
       setSelectedNodeId(canvasItem.id);
-      setEditingNodeId(options?.startEditing === false ? null : canvasItem.id);
+      setEditingNodeId(options?.startEditing ? canvasItem.id : null);
 
       if (options?.recordHistory !== false) {
         const snapshot: CanvasNodeHistorySnapshot = {
@@ -1677,7 +1672,7 @@ export const CanvasWorkspace = () => {
       workspace_id: workspaceId,
     });
     setSelectedNodeId(created.id);
-    setEditingNodeId(options?.startEditing === false ? null : created.id);
+    setEditingNodeId(options?.startEditing ? created.id : null);
 
     if (options?.recordHistory !== false) {
       const snapshot: CanvasNodeHistorySnapshot = {
@@ -2202,12 +2197,10 @@ export const CanvasWorkspace = () => {
       return;
     }
 
-    const normalizedPair = normalizeConnectionPair(sourceId, targetId);
-
     const exists = connections.some(
       (connection) =>
-        connection.source_item_id === normalizedPair.sourceId &&
-        connection.target_item_id === normalizedPair.targetId,
+        connection.source_item_id === sourceId &&
+        connection.target_item_id === targetId,
     );
 
     if (exists) {
@@ -2218,8 +2211,8 @@ export const CanvasWorkspace = () => {
     try {
       await canvasConnectionMutations.createConnection.mutateAsync({
         label: null,
-        source_item_id: normalizedPair.sourceId,
-        target_item_id: normalizedPair.targetId,
+        source_item_id: sourceId,
+        target_item_id: targetId,
         workspace_id: workspaceId,
       });
       toast.success(text.canvas.workspace.connectionCreated);
@@ -2950,7 +2943,7 @@ export const CanvasWorkspace = () => {
 
   return (
     <div
-      className="relative h-screen w-screen overflow-hidden bg-[#080b10]"
+      className="sf-canvas-shell relative h-screen w-screen overflow-hidden"
       onPointerDownCapture={(event) => {
         if (!editingNodeId) {
           return;
@@ -3170,18 +3163,18 @@ export const CanvasWorkspace = () => {
       />
 
       {connectionDraftStartId ? (
-        <div className="absolute right-6 top-5 z-30 flex items-center gap-3 rounded-full border border-sky-400/[0.18] bg-[#10151d]/92 px-4 py-2.5 text-sm text-white shadow-[0_18px_60px_-36px_rgba(0,0,0,0.96)] backdrop-blur-2xl">
+        <div className="sf-canvas-panel absolute right-6 top-5 z-30 flex items-center gap-3 rounded-full px-4 py-2.5 text-sm">
           <Link2 className="h-4 w-4 text-sky-300" />
-          <span className="text-white/[0.9]">
+          <span className="text-foreground">
             {text.canvas.workspace.connectingFrom(
               nodesById.get(connectionDraftStartId)?.title || text.canvas.workspace.selectedBlock,
             )}
           </span>
-          <span className="text-white/[0.52]">{text.canvas.workspace.clickAnotherBlock}</span>
+          <span className="text-muted">{text.canvas.workspace.clickAnotherBlock}</span>
           <button
             type="button"
             onClick={() => setConnectionDraftStartId(null)}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-white/[0.72] transition hover:text-white"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-muted transition hover:text-foreground"
             title={text.canvas.workspace.cancelConnection}
           >
             <X className="h-3.5 w-3.5" />
@@ -3221,7 +3214,7 @@ export const CanvasWorkspace = () => {
 
       {isLoading ? (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          <div className="rounded-full border border-white/[0.08] bg-[#10131a]/90 px-4 py-2 text-sm text-white/[0.72] shadow-[0_18px_60px_-36px_rgba(0,0,0,0.95)] backdrop-blur-xl">
+          <div className="sf-canvas-panel-soft rounded-full px-4 py-2 text-sm text-muted">
             {text.canvas.workspace.loadingWorkspace}
           </div>
         </div>

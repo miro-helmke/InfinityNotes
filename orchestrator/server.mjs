@@ -978,6 +978,52 @@ const normalizeToolObjectArray = (value) =>
 const normalizeUuidList = (value) =>
   Array.isArray(value) ? [...new Set(value.filter(isUuid).map((entry) => entry.trim()))] : [];
 
+const deriveTitleFromText = (value) => {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const lines = value
+    .split(/\r?\n/)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+  for (const line of lines) {
+    const cleaned = line
+      .replace(/^[-*+]\s+/, '')
+      .replace(/^\d+[.)]\s+/, '')
+      .replace(/^#{1,6}\s+/, '')
+      .replace(/^>\s+/, '')
+      .replace(/^\[[ xX]\]\s+/, '')
+      .replace(/\*\*/g, '')
+      .replace(/__/g, '')
+      .replace(/`/g, '')
+      .trim();
+
+    if (!cleaned) {
+      continue;
+    }
+
+    return cleaned.length > 72 ? `${cleaned.slice(0, 69).trimEnd()}...` : cleaned;
+  }
+
+  return null;
+};
+
+const resolveEntityTitle = (preferredTitle, content, fallbackTitle) => {
+  const trimmedTitle = typeof preferredTitle === 'string' ? preferredTitle.trim() : '';
+  if (trimmedTitle && !/^untitled\b/i.test(trimmedTitle)) {
+    return trimmedTitle;
+  }
+
+  const derivedTitle = deriveTitleFromText(content);
+  if (derivedTitle) {
+    return derivedTitle;
+  }
+
+  return safeTrimmedString(preferredTitle, fallbackTitle);
+};
+
 const normalizeNotePayload = (value) => {
   const candidate = normalizeToolObject(value);
   if (!candidate) {
@@ -1592,13 +1638,15 @@ const executeTool = async ({
         nodes.forEach((node, index) => {
           const itemId = newId();
           const position = positions[index] ?? getViewportCenterSpawn(viewport, startIndex + index);
+          const content = safeString(node?.content);
+          const title = resolveEntityTitle(node?.title, content, 'Untitled node');
           statement.run(
             itemId,
             projectId,
             userId,
             mapCanvasType(node?.type),
-            safeTrimmedString(node?.title, 'Untitled node'),
-            safeString(node?.content),
+            title,
+            content,
             Number.isFinite(node?.x) ? node.x : position.x,
             Number.isFinite(node?.y) ? node.y : position.y,
             Number.isFinite(node?.width) ? node.width : 320,
@@ -1702,8 +1750,8 @@ const executeTool = async ({
 
           const noteId = newId();
           const now = nowIso();
-          const title = safeTrimmedString(notePayload.title, 'Untitled note');
           const content = safeString(notePayload.content);
+          const title = resolveEntityTitle(notePayload.title, content, 'Untitled note');
           const tags = Array.isArray(notePayload.tags)
             ? notePayload.tags.filter((entry) => typeof entry === 'string')
             : [];
@@ -1831,6 +1879,8 @@ const executeTool = async ({
           const now = nowIso();
           const status = normalizeTaskStatus(task.status, 'open');
           const completedAt = status === 'done' ? now : null;
+          const description = typeof task.description === 'string' ? task.description : null;
+          const title = resolveEntityTitle(task.title, description, 'Untitled task');
 
           db.prepare(`
             INSERT INTO tasks (
@@ -1842,8 +1892,8 @@ const executeTool = async ({
             userId,
             projectId,
             folder.id,
-            safeTrimmedString(task.title, 'Untitled task'),
-            typeof task.description === 'string' ? task.description : null,
+            title,
+            description,
             typeof task.due_date === 'string' ? task.due_date : null,
             normalizeTaskPriority(task.priority, 'medium'),
             status,

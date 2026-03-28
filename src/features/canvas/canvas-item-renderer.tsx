@@ -35,6 +35,7 @@ interface CanvasItemRendererProps {
   node: CanvasNodeSnapshot;
   onCommitEdit: (values: { content: string; height?: number; status?: TaskStatus; title: string }) => void;
   onContextMenu: (event: MouseEvent<HTMLElement>) => void;
+  onMeasure: (size: { height: number; width: number }) => void;
   onNavigateToMention: (nodeId: string) => void;
   onPointerDown: (event: PointerEvent<HTMLElement>) => void;
   onSelect: () => void;
@@ -48,40 +49,40 @@ const kindMeta = {
   ai_result: {
     chipClass: 'border-emerald-400/[0.18] bg-emerald-400/10 text-emerald-100',
     icon: Sparkles,
-    surfaceClass: 'bg-[#171c1b]',
+    surfaceClass: '[background:var(--sf-canvas-node-ai)]',
   },
   board: {
     chipClass: 'border-sky-400/[0.18] bg-sky-400/10 text-sky-100',
     icon: Layers3,
-    surfaceClass: 'bg-[#161a1f]',
+    surfaceClass: '[background:var(--sf-canvas-node-board)]',
   },
   folder: {
     chipClass: 'border-amber-400/[0.18] bg-amber-400/10 text-amber-100',
     icon: FolderOpen,
-    surfaceClass: 'bg-[#1b1a16]',
+    surfaceClass: '[background:var(--sf-canvas-node-folder)]',
   },
   note: {
-    chipClass: 'border-white/10 bg-white/[0.06] text-white/[0.88]',
+    chipClass: 'border-white/10 bg-white/[0.06] text-foreground',
     icon: FileText,
-    surfaceClass: 'bg-[#17191d]',
+    surfaceClass: '[background:var(--sf-canvas-node-note)]',
   },
   task: {
     chipClass: 'border-blue-400/[0.18] bg-blue-400/10 text-blue-100',
     icon: Target,
-    surfaceClass: 'bg-[#171920]',
+    surfaceClass: '[background:var(--sf-canvas-node-task)]',
   },
   text: {
-    chipClass: 'border-white/[0.10] bg-white/[0.04] text-white/[0.82]',
+    chipClass: 'border-white/[0.10] bg-white/[0.04] text-foreground',
     icon: Type,
     surfaceClass: 'bg-transparent',
   },
 } as const;
 
 const inputClass =
-  'w-full rounded-[14px] border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-white outline-none transition focus:border-accent/[0.48]';
+  'sf-canvas-input w-full rounded-[14px] px-3 py-2 outline-none';
 
 const textareaClass =
-  'w-full resize-none overflow-hidden rounded-[16px] border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm leading-6 text-white outline-none transition focus:border-accent/[0.48]';
+  'sf-canvas-input w-full resize-none overflow-hidden rounded-[16px] px-3 py-2.5 text-sm leading-6 outline-none';
 
 const getMinimumNodeHeight = (node: CanvasNodeSnapshot) => {
   if (node.kind === 'text') {
@@ -139,6 +140,7 @@ export const CanvasItemRenderer = ({
   node,
   onCommitEdit,
   onContextMenu,
+  onMeasure,
   onNavigateToMention,
   onPointerDown,
   onSelect,
@@ -164,9 +166,14 @@ export const CanvasItemRenderer = ({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const contentInputRef = useRef<HTMLTextAreaElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const onMeasureRef = useRef(onMeasure);
   const wasEditingRef = useRef(editing);
   const minimumNodeHeight = getMinimumNodeHeight(node);
   const minimumEditorHeight = getMinimumEditorHeight(node);
+
+  useEffect(() => {
+    onMeasureRef.current = onMeasure;
+  }, [onMeasure]);
 
   useEffect(() => {
     setTitleDraft(node.title);
@@ -187,6 +194,35 @@ export const CanvasItemRenderer = ({
     element.style.height = '0px';
     element.style.height = `${Math.max(element.scrollHeight, minimumEditorHeight)}px`;
   }, [contentDraft, editing, minimumEditorHeight, node.id]);
+
+  useLayoutEffect(() => {
+    const element = containerRef.current;
+    if (!element) {
+      return;
+    }
+
+    const reportSize = () => {
+      const rect = element.getBoundingClientRect();
+      onMeasureRef.current({
+        height: Math.max(Math.ceil(rect.height), minimumNodeHeight),
+        width: Math.ceil(rect.width),
+      });
+    };
+
+    reportSize();
+
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      reportSize();
+    });
+
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [minimumNodeHeight, node.id]);
 
   const measureNodeHeight = () => {
     const measuredHeight = containerRef.current?.getBoundingClientRect().height;
@@ -425,7 +461,6 @@ export const CanvasItemRenderer = ({
       return;
     }
 
-    event.preventDefault();
     event.stopPropagation();
   };
 
@@ -488,7 +523,7 @@ export const CanvasItemRenderer = ({
 
     return (
       <div
-        className="mt-3 rounded-[16px] border border-white/[0.08] bg-[#0d1218]/96 p-2 shadow-[0_18px_50px_-32px_rgba(0,0,0,0.96)]"
+        className="sf-canvas-panel mt-3 rounded-[16px] p-2"
         onClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
       >
@@ -502,12 +537,12 @@ export const CanvasItemRenderer = ({
               className="flex w-full items-center justify-between rounded-[12px] px-2.5 py-2 text-left transition hover:bg-white/[0.05]"
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm text-white">@{mentionableNode.title}</div>
+                <div className="truncate text-sm text-foreground">@{mentionableNode.title}</div>
                 <div className="text-[11px] uppercase tracking-[0.14em] text-muted">
                   {formatCanvasKindLabel(mentionableNode.kind)}
                 </div>
               </div>
-              <span className="rounded-full border border-white/[0.08] px-2 py-0.5 text-[10px] text-white/[0.72]">
+              <span className="rounded-full border border-white/[0.08] px-2 py-0.5 text-[10px] text-muted">
                 {text.canvas.item.link}
               </span>
             </button>
@@ -552,12 +587,12 @@ export const CanvasItemRenderer = ({
           }}
           onPointerDown={handleConnectPointerDown}
           className={cn(
-            'absolute left-0 top-1/2 z-20 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border transition',
+            'absolute left-0 top-1/2 z-20 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border transition duration-150',
             connectionTarget
-              ? 'border-sky-300/90 bg-sky-400/18 shadow-[0_0_0_4px_rgba(56,189,248,0.16)]'
+              ? 'scale-125 border-sky-300/95 bg-sky-400/20 shadow-[0_0_0_6px_rgba(56,189,248,0.18)]'
               : connectingModeActive
-              ? 'border-sky-300/70 bg-[#0f1720] shadow-[0_0_0_3px_rgba(56,189,248,0.12)]'
-              : 'border-white/18 bg-[#11161d] opacity-0 shadow-[0_0_0_3px_rgba(255,255,255,0.04)] group-hover:opacity-100',
+              ? 'border-sky-300/70 bg-sky-400/10 shadow-[0_0_0_3px_rgba(56,189,248,0.12)]'
+              : 'border-white/18 bg-[color:var(--sf-canvas-panel-soft)] opacity-0 shadow-[0_0_0_3px_rgba(255,255,255,0.04)] group-hover:opacity-100',
           )}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-sky-200/90" />
@@ -573,7 +608,7 @@ export const CanvasItemRenderer = ({
             'absolute right-0 top-1/2 z-20 flex h-4 w-4 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border transition',
             connectingFrom
               ? 'border-sky-300/80 bg-sky-400/20 shadow-[0_0_0_4px_rgba(56,189,248,0.16)]'
-              : 'border-white/18 bg-[#11161d] shadow-[0_0_0_3px_rgba(255,255,255,0.04)]',
+              : 'border-white/18 bg-[color:var(--sf-canvas-panel-soft)] shadow-[0_0_0_3px_rgba(255,255,255,0.04)]',
           )}
         >
           <span
@@ -640,7 +675,7 @@ export const CanvasItemRenderer = ({
                   'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] uppercase tracking-[0.18em] transition',
                   connectingFrom
                     ? 'border-sky-400/[0.34] bg-sky-400/[0.16] text-sky-100'
-                    : 'border-white/[0.08] bg-white/[0.05] text-muted hover:text-white',
+                    : 'border-white/[0.08] bg-white/[0.05] text-muted hover:text-foreground',
                 )}
               >
                 <Link2 className="h-3.5 w-3.5" />
@@ -651,7 +686,7 @@ export const CanvasItemRenderer = ({
               type="button"
               onPointerDown={handleDragPointerDown}
               onClick={(event) => event.stopPropagation()}
-              className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-muted transition hover:text-white"
+              className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-muted transition hover:text-foreground"
             >
               <Grip className="h-4 w-4" />
             </button>
@@ -717,7 +752,7 @@ export const CanvasItemRenderer = ({
             <>
               <div
                 className={cn(
-                  'break-words text-white',
+              'break-words text-foreground',
                   isHeading
                     ? 'text-[38px] font-semibold leading-[1.05]'
                     : 'text-[17px] font-medium leading-7',
@@ -797,7 +832,7 @@ export const CanvasItemRenderer = ({
                 'inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] uppercase tracking-[0.18em] transition',
                 connectingFrom
                   ? 'border-sky-400/[0.34] bg-sky-400/[0.16] text-sky-100'
-                  : 'border-white/[0.08] bg-white/[0.05] text-muted hover:text-white',
+                  : 'border-white/[0.08] bg-white/[0.05] text-muted hover:text-foreground',
               )}
             >
               <Link2 className="h-3.5 w-3.5" />
@@ -808,7 +843,7 @@ export const CanvasItemRenderer = ({
             type="button"
             onPointerDown={handleDragPointerDown}
             onClick={(event) => event.stopPropagation()}
-            className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-muted transition hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-muted transition hover:text-foreground"
           >
             <Grip className="h-4 w-4" />
           </button>
@@ -874,7 +909,7 @@ export const CanvasItemRenderer = ({
           </>
         ) : (
           <>
-            <div className="text-[17px] font-semibold leading-6 text-white">
+            <div className="text-[17px] font-semibold leading-6 text-foreground">
               {renderMentionText(node.title, metaLabel)}
             </div>
             <div className="mt-2 whitespace-pre-line text-sm leading-6 text-muted">
@@ -898,7 +933,7 @@ export const CanvasItemRenderer = ({
                 title: titleDraft,
               });
             }}
-            className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 transition hover:text-white"
+            className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 transition hover:text-foreground"
           >
             {statusDraft === 'done' ? (
               <CheckCircle2 className="h-4 w-4 text-emerald-300" />
@@ -908,7 +943,7 @@ export const CanvasItemRenderer = ({
             <span>{formatTaskStatus(statusDraft)}</span>
           </button>
           {node.priority ? (
-            <span className="rounded-full border border-white/[0.08] px-2 py-1 uppercase tracking-[0.16em] text-[10px] text-white/[0.78]">
+            <span className="rounded-full border border-white/[0.08] px-2 py-1 uppercase tracking-[0.16em] text-[10px] text-foreground">
               {node.priority}
             </span>
           ) : null}

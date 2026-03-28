@@ -7,6 +7,21 @@ import { usePreferencesStore } from '@/store/preferences-store';
 
 const darkTokens = {
   background: '9 13 24',
+  canvasBoard: '#0a0d11',
+  canvasBoardAura:
+    'radial-gradient(circle at top left, rgba(38,161,112,0.08), transparent 18%), radial-gradient(circle at bottom right, rgba(96,165,250,0.06), transparent 22%)',
+  canvasDot: 'rgba(255,255,255,0.09)',
+  canvasInput: 'rgba(16, 21, 28, 0.72)',
+  canvasNodeAi: '#171c1b',
+  canvasNodeBoard: '#161a1f',
+  canvasNodeFolder: '#1b1a16',
+  canvasNodeNote: '#17191d',
+  canvasNodeTask: '#171920',
+  canvasPanel: 'rgba(15, 19, 25, 0.92)',
+  canvasPanelSoft: 'rgba(11, 16, 22, 0.72)',
+  canvasShell: '#080b10',
+  canvasText: 'rgba(255,255,255,0.96)',
+  canvasTextMuted: 'rgba(203,213,225,0.7)',
   card: '15 23 42',
   field: '8 14 28',
   foreground: '226 232 240',
@@ -24,6 +39,21 @@ const darkTokens = {
 
 const lightTokens = {
   background: '241 245 249',
+  canvasBoard: '#edf3f8',
+  canvasBoardAura:
+    'radial-gradient(circle at top left, rgba(77,122,255,0.10), transparent 20%), radial-gradient(circle at bottom right, rgba(38,161,112,0.08), transparent 22%)',
+  canvasDot: 'rgba(15,23,42,0.08)',
+  canvasInput: 'rgba(255, 255, 255, 0.92)',
+  canvasNodeAi: 'rgba(237, 250, 245, 0.96)',
+  canvasNodeBoard: 'rgba(244, 248, 252, 0.96)',
+  canvasNodeFolder: 'rgba(252, 247, 237, 0.96)',
+  canvasNodeNote: 'rgba(255, 255, 255, 0.96)',
+  canvasNodeTask: 'rgba(246, 249, 253, 0.96)',
+  canvasPanel: 'rgba(255, 255, 255, 0.88)',
+  canvasPanelSoft: 'rgba(248, 250, 252, 0.82)',
+  canvasShell: '#e5edf6',
+  canvasText: 'rgba(15,23,42,0.96)',
+  canvasTextMuted: 'rgba(71,85,105,0.78)',
   card: '255 255 255',
   field: '248 250 252',
   foreground: '15 23 42',
@@ -80,6 +110,20 @@ export const ThemeController = () => {
     root.style.setProperty('--color-foreground', modeTokens.foreground);
     root.style.setProperty('--color-line', modeTokens.line);
     root.style.setProperty('--color-muted', modeTokens.muted);
+    root.style.setProperty('--sf-canvas-board', modeTokens.canvasBoard);
+    root.style.setProperty('--sf-canvas-board-aura', modeTokens.canvasBoardAura);
+    root.style.setProperty('--sf-canvas-dot', modeTokens.canvasDot);
+    root.style.setProperty('--sf-canvas-input', modeTokens.canvasInput);
+    root.style.setProperty('--sf-canvas-node-ai', modeTokens.canvasNodeAi);
+    root.style.setProperty('--sf-canvas-node-board', modeTokens.canvasNodeBoard);
+    root.style.setProperty('--sf-canvas-node-folder', modeTokens.canvasNodeFolder);
+    root.style.setProperty('--sf-canvas-node-note', modeTokens.canvasNodeNote);
+    root.style.setProperty('--sf-canvas-node-task', modeTokens.canvasNodeTask);
+    root.style.setProperty('--sf-canvas-panel', modeTokens.canvasPanel);
+    root.style.setProperty('--sf-canvas-panel-soft', modeTokens.canvasPanelSoft);
+    root.style.setProperty('--sf-canvas-shell', modeTokens.canvasShell);
+    root.style.setProperty('--sf-canvas-text', modeTokens.canvasText);
+    root.style.setProperty('--sf-canvas-text-muted', modeTokens.canvasTextMuted);
     root.style.setProperty('--sf-panel-bg', modeTokens.panelBg);
     root.style.setProperty('--sf-panel-bg-muted', modeTokens.panelMuted);
     root.style.setProperty('--sf-panel-bg-hero', modeTokens.panelHero);

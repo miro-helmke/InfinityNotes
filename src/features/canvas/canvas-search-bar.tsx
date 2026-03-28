@@ -27,7 +27,7 @@ export const CanvasSearchBar = ({
 
   return (
     <div className="absolute left-1/2 top-4 z-30 w-full max-w-[420px] -translate-x-1/2 px-4">
-      <div className="rounded-[22px] border border-white/[0.08] bg-[#0f1319]/72 shadow-[0_18px_60px_-38px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
+      <div className="sf-canvas-panel rounded-[22px]">
         <label className="relative block">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input
@@ -40,7 +40,7 @@ export const CanvasSearchBar = ({
         </label>
 
         {showResults ? (
-          <div className="border-t border-white/[0.06] p-2">
+          <div className="border-t border-[color:var(--sf-border)] p-2">
             {results.length ? (
               <div className="space-y-1">
                 {results.slice(0, 7).map((result) => (
@@ -48,13 +48,13 @@ export const CanvasSearchBar = ({
                     key={result.id}
                     type="button"
                     onClick={() => onSelect(result)}
-                    className="flex w-full items-center justify-between rounded-[14px] px-3 py-2.5 text-left transition hover:bg-white/[0.05]"
+                    className="flex w-full items-center justify-between rounded-[14px] px-3 py-2.5 text-left transition hover:bg-white/5"
                   >
                     <div className="min-w-0">
-                      <div className="truncate text-sm text-white">{result.title}</div>
+                      <div className="truncate text-sm text-foreground">{result.title}</div>
                       <div className="truncate text-xs text-muted">{result.subtitle}</div>
                     </div>
-                    <div className="ml-3 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[10px] uppercase tracking-[0.16em] text-muted">
+                    <div className="sf-canvas-chip ml-3 rounded-full px-2 py-1 text-[10px] uppercase tracking-[0.16em]">
                       {result.type}
                     </div>
                   </button>

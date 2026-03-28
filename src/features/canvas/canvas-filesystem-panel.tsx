@@ -56,7 +56,7 @@ const itemClass =
   'group flex w-full items-center gap-2 rounded-[11px] border border-transparent px-2.5 py-1.5 text-left text-[12px] transition hover:border-white/[0.08] hover:bg-white/[0.04]';
 
 const railButtonClass =
-  'flex h-9 w-9 items-center justify-center rounded-[12px] border border-transparent text-white/[0.62] transition hover:border-white/[0.08] hover:bg-white/[0.05] hover:text-white';
+  'flex h-9 w-9 items-center justify-center rounded-[12px] border border-transparent text-muted transition hover:border-white/[0.08] hover:bg-white/[0.05] hover:text-foreground';
 
 const collectionColorOptions = ['#3559f6', '#2aa889', '#d97706', '#7c3aed', '#e11d48', '#06b6d4', '#84cc16', '#f97316'];
 
@@ -226,7 +226,7 @@ export const CanvasFilesystemPanel = ({
   return (
     <aside
       className={cn(
-        'absolute left-4 top-4 z-20 flex h-[calc(100vh-8rem)] overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#0f1218]/90 shadow-[0_24px_70px_-46px_rgba(0,0,0,0.96)] backdrop-blur-2xl transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+        'sf-canvas-panel absolute left-4 top-4 z-20 flex h-[calc(100vh-8rem)] overflow-hidden rounded-[22px] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
         collapsed ? 'w-[68px]' : 'w-[252px]',
       )}
     >
@@ -234,7 +234,7 @@ export const CanvasFilesystemPanel = ({
         <button
           type="button"
           onClick={onToggleCollapse}
-          className="flex h-9 w-9 items-center justify-center rounded-[12px] border border-white/[0.08] bg-white/[0.04] text-white transition hover:border-white/[0.14]"
+          className="flex h-9 w-9 items-center justify-center rounded-[12px] border border-white/[0.08] bg-white/[0.04] text-foreground transition hover:border-white/[0.14]"
           title={collapsed ? text.canvas.filesystem.expandSidebar : text.canvas.filesystem.collapseSidebar}
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
@@ -254,8 +254,8 @@ export const CanvasFilesystemPanel = ({
                 className={cn(
                   'flex h-10 w-10 items-center justify-center rounded-[14px] border text-[12px] font-semibold uppercase tracking-[0.12em] transition',
                   isActive
-                    ? 'border-sky-300/30 bg-sky-400/16 text-sky-50'
-                    : 'border-white/[0.06] bg-white/[0.03] text-white/[0.72] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-white',
+                    ? 'border-[color:var(--sf-accent)] bg-[color:var(--sf-accent-soft)] text-foreground shadow-[0_16px_34px_-22px_rgba(var(--color-accent),0.55)]'
+                    : 'border-white/[0.12] bg-white/[0.12] text-foreground hover:border-white/[0.22] hover:bg-white/[0.18]',
                 )}
               >
                 {workspace.title.trim().slice(0, 2) || 'W'}
@@ -293,14 +293,14 @@ export const CanvasFilesystemPanel = ({
           <div className="text-[10px] uppercase tracking-[0.2em] text-muted">{text.canvas.filesystem.workspaceFiles}</div>
           <div className="mt-2 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="truncate text-sm font-medium text-white">{activeWorkspaceTitle}</div>
+              <div className="truncate text-sm font-medium text-foreground">{activeWorkspaceTitle}</div>
               <div className="text-[11px] text-muted">{text.canvas.filesystem.autoSavedInfinityCanvas}</div>
             </div>
             {activeWorkspaceId ? (
               <button
                 type="button"
                 onClick={() => onRenameWorkspace(activeWorkspaceId)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-muted transition hover:text-white"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-muted transition hover:text-foreground"
                 title={text.canvas.filesystem.renameCanvasTab}
               >
                 <PenSquare className="h-3.5 w-3.5" />
@@ -316,7 +316,7 @@ export const CanvasFilesystemPanel = ({
               <button
                 type="button"
                 onClick={onCreateCollection}
-                className="text-muted transition hover:text-white"
+                className="text-muted transition hover:text-foreground"
                 title={text.canvas.filesystem.addCollection}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -357,7 +357,7 @@ export const CanvasFilesystemPanel = ({
                           onBlur={commitCollectionRename}
                           onChange={(event) => setRenameDraft(event.target.value)}
                           onKeyDown={handleCollectionRenameKeyDown}
-                          className="min-w-0 flex-1 bg-transparent text-[12px] text-white outline-none placeholder:text-muted"
+                          className="min-w-0 flex-1 bg-transparent text-[12px] text-foreground outline-none placeholder:text-muted"
                         />
                       </div>
                     ) : (
@@ -399,7 +399,7 @@ export const CanvasFilesystemPanel = ({
                           >
                             <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted" />
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-white">{collection.title}</div>
+                              <div className="truncate text-foreground">{collection.title}</div>
                               <div className="truncate text-[11px] text-muted">
                                 {text.canvas.filesystem.collectionSummary(
                                   collection.noteCount,
@@ -411,7 +411,7 @@ export const CanvasFilesystemPanel = ({
                         </div>
                         {colorPickerCollectionId === collection.id ? (
                           <div
-                            className="ml-7 flex flex-wrap gap-1.5 rounded-[12px] border border-white/[0.08] bg-[#12161d]/94 p-2 shadow-[0_18px_40px_-32px_rgba(0,0,0,0.92)] backdrop-blur-xl"
+                            className="sf-canvas-panel-soft ml-7 flex flex-wrap gap-1.5 rounded-[12px] p-2"
                             onClick={(event) => event.stopPropagation()}
                             onPointerDown={(event) => event.stopPropagation()}
                           >
@@ -455,7 +455,7 @@ export const CanvasFilesystemPanel = ({
               <button
                 type="button"
                 onClick={onCreateNote}
-                className="text-muted transition hover:text-white"
+                className="text-muted transition hover:text-foreground"
                 title={text.canvas.filesystem.addNote}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -484,7 +484,7 @@ export const CanvasFilesystemPanel = ({
                       style={{ color: node.folderColor ?? 'rgba(148, 163, 184, 0.88)' }}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-white">{node.title || text.canvas.filesystem.untitledNote}</div>
+                      <div className="truncate text-foreground">{node.title || text.canvas.filesystem.untitledNote}</div>
                       <div className="truncate text-[11px] text-muted">{noteSubtitle(node)}</div>
                     </div>
                   </button>
@@ -501,7 +501,7 @@ export const CanvasFilesystemPanel = ({
               <button
                 type="button"
                 onClick={onCreateTask}
-                className="text-muted transition hover:text-white"
+                className="text-muted transition hover:text-foreground"
                 title={text.canvas.filesystem.addTask}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -530,7 +530,7 @@ export const CanvasFilesystemPanel = ({
                       style={{ color: node.folderColor ?? 'rgba(148, 163, 184, 0.88)' }}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-white">{node.title || text.canvas.filesystem.untitledTask}</div>
+                      <div className="truncate text-foreground">{node.title || text.canvas.filesystem.untitledTask}</div>
                       <div className="truncate text-[11px] text-muted">
                         {(() => {
                           const collectionTitle = collectionTitleById.get(node.folderId ?? '');
@@ -554,7 +554,7 @@ export const CanvasFilesystemPanel = ({
                 <button
                   type="button"
                   onClick={onCreateText}
-                  className="text-muted transition hover:text-white"
+                  className="text-muted transition hover:text-foreground"
                   title={text.canvas.filesystem.addTextBlock}
                 >
                   <Type className="h-3.5 w-3.5" />
@@ -562,7 +562,7 @@ export const CanvasFilesystemPanel = ({
                 <button
                   type="button"
                   onClick={onCreateHeading}
-                  className="text-muted transition hover:text-white"
+                  className="text-muted transition hover:text-foreground"
                   title={text.canvas.filesystem.addHeading}
                 >
                   <Heading1 className="h-3.5 w-3.5" />
@@ -588,7 +588,7 @@ export const CanvasFilesystemPanel = ({
                       <Type className="h-3.5 w-3.5 shrink-0 text-muted" />
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-white">{node.title || text.canvas.filesystem.untitledText}</div>
+                      <div className="truncate text-foreground">{node.title || text.canvas.filesystem.untitledText}</div>
                       <div className="truncate text-[11px] text-muted">{previewText(node)}</div>
                     </div>
                   </button>

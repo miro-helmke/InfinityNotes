@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { CanvasConnection } from '@/types/domain';
 
@@ -72,6 +72,27 @@ type ConnectionPreviewState = {
 };
 
 const clampScale = (scale: number) => Math.min(1.8, Math.max(0.25, scale));
+const CONNECTION_SNAP_RADIUS_PX = 84;
+const getFallbackNodeWidth = (node: CanvasNodeSnapshot) =>
+  node.width ?? (node.kind === 'text' ? (node.variant === 'h1' ? 520 : 420) : 300);
+const getFallbackNodeHeight = (node: CanvasNodeSnapshot) =>
+  node.height ?? (node.kind === 'text' ? (node.variant === 'h1' ? 96 : 120) : 220);
+const getNodeHandlePoint = (
+  node: CanvasNodeSnapshot,
+  size: { height: number; width: number },
+  side: 'input' | 'output',
+) => ({
+  x: side === 'output' ? node.x + size.width : node.x,
+  y: node.y + size.height / 2,
+});
+
+const buildConnectionPath = (
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+) => {
+  const control = Math.max(90, Math.abs(end.x - start.x) * 0.35);
+  return `M ${start.x} ${start.y} C ${start.x + control} ${start.y}, ${end.x - control} ${end.y}, ${end.x} ${end.y}`;
+};
 
 export const CanvasBoard = ({
   animateViewport,
@@ -99,11 +120,17 @@ export const CanvasBoard = ({
   const boardRef = useRef<HTMLDivElement>(null);
   const [connectionPreview, setConnectionPreview] = useState<ConnectionPreviewState | null>(null);
   const [hoveredConnectionId, setHoveredConnectionId] = useState<string | null>(null);
+  const [measuredNodeSizes, setMeasuredNodeSizes] = useState<Record<string, { height: number; width: number }>>({});
   const [selectionRect, setSelectionRect] = useState<null | { x: number; y: number; width: number; height: number }>(null);
   const dragStateRef = useRef<DragState | null>(null);
 
   const selectedNodeIdSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
   const nodeLookup = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  const getNodeSize = useCallback((node: CanvasNodeSnapshot) =>
+    measuredNodeSizes[node.id] ?? {
+      height: getFallbackNodeHeight(node),
+      width: getFallbackNodeWidth(node),
+    }, [measuredNodeSizes]);
   const connectionPaths = useMemo(() => {
     return connections
       .map((connection) => {
@@ -113,26 +140,18 @@ export const CanvasBoard = ({
           return null;
         }
 
-        const sourceWidth = source.width ?? 300;
-        const sourceHeight = source.height ?? 220;
-        const targetWidth = target.width ?? 300;
-        const targetHeight = target.height ?? 220;
-        const sourceCenterX = source.x + sourceWidth / 2;
-        const sourceCenterY = source.y + sourceHeight / 2;
-        const targetCenterX = target.x + targetWidth / 2;
-        const targetCenterY = target.y + targetHeight / 2;
-        const sourceOnLeft = sourceCenterX <= targetCenterX;
-        const startX = sourceOnLeft ? source.x + sourceWidth : source.x;
-        const endX = sourceOnLeft ? target.x : target.x + targetWidth;
-        const control = Math.max(90, Math.abs(endX - startX) * 0.35);
+        const sourceSize = getNodeSize(source);
+        const targetSize = getNodeSize(target);
+        const start = getNodeHandlePoint(source, sourceSize, 'output');
+        const end = getNodeHandlePoint(target, targetSize, 'input');
 
         return {
           id: connection.id,
-          path: `M ${startX} ${sourceCenterY} C ${startX + (sourceOnLeft ? control : -control)} ${sourceCenterY}, ${endX + (sourceOnLeft ? -control : control)} ${targetCenterY}, ${endX} ${targetCenterY}`,
+          path: buildConnectionPath(start, end),
         };
       })
       .filter((entry): entry is { id: string; path: string } => Boolean(entry));
-  }, [connections, nodeLookup]);
+  }, [connections, getNodeSize, nodeLookup]);
 
   const previewPath = useMemo(() => {
     if (!connectionPreview) {
@@ -144,17 +163,19 @@ export const CanvasBoard = ({
       return null;
     }
 
-    const sourceWidth = source.width ?? 300;
-    const sourceHeight = source.height ?? 220;
-    const startX = source.x + sourceWidth;
-    const startY = source.y + sourceHeight / 2;
+    const sourceSize = getNodeSize(source);
     const target = connectionPreview.targetNodeId ? nodeLookup.get(connectionPreview.targetNodeId) : null;
-    const endX = target ? target.x : connectionPreview.x;
-    const endY = target ? target.y + (target.height ?? 220) / 2 : connectionPreview.y;
-    const control = Math.max(90, Math.abs(endX - startX) * 0.35);
+    const targetSize = target ? getNodeSize(target) : null;
+    const start = getNodeHandlePoint(source, sourceSize, 'output');
+    const end = target && targetSize
+      ? getNodeHandlePoint(target, targetSize, 'input')
+      : {
+          x: connectionPreview.x,
+          y: connectionPreview.y,
+        };
 
-    return `M ${startX} ${startY} C ${startX + control} ${startY}, ${endX - control} ${endY}, ${endX} ${endY}`;
-  }, [connectionPreview, nodeLookup]);
+    return buildConnectionPath(start, end);
+  }, [connectionPreview, getNodeSize, nodeLookup]);
 
   const getCanvasPointFromClient = (clientX: number, clientY: number) => {
     const rect = boardRef.current?.getBoundingClientRect();
@@ -171,24 +192,32 @@ export const CanvasBoard = ({
     };
   };
 
-  const getNodeIdAtCanvasPoint = (canvasX: number, canvasY: number, excludeNodeId?: string) => {
+  const getConnectionTargetAtCanvasPoint = (canvasX: number, canvasY: number, excludeNodeId?: string) => {
+    const snapRadius = CONNECTION_SNAP_RADIUS_PX / viewport.scale;
+    let closestNodeId: string | null = null;
+    let closestDistance = Number.POSITIVE_INFINITY;
+
     for (let index = nodes.length - 1; index >= 0; index -= 1) {
       const node = nodes[index];
       if (!node || node.id === excludeNodeId) {
         continue;
       }
 
-      const nodeWidth = node.width ?? 320;
-      const nodeHeight = node.height ?? 220;
-      const withinX = canvasX >= node.x && canvasX <= node.x + nodeWidth;
-      const withinY = canvasY >= node.y && canvasY <= node.y + nodeHeight;
+      const nodeSize = getNodeSize(node);
+      const handlePoint = getNodeHandlePoint(node, nodeSize, 'input');
+      const handleCenterX = handlePoint.x;
+      const handleCenterY = handlePoint.y;
+      const deltaX = canvasX - handleCenterX;
+      const deltaY = canvasY - handleCenterY;
+      const distance = Math.hypot(deltaX, deltaY);
 
-      if (withinX && withinY) {
-        return node.id;
+      if (distance <= snapRadius && distance < closestDistance) {
+        closestDistance = distance;
+        closestNodeId = node.id;
       }
     }
 
-    return null;
+    return closestNodeId;
   };
 
   const finalizeSelection = () => {
@@ -201,8 +230,9 @@ export const CanvasBoard = ({
       .filter((node) => {
         const nodeLeft = viewport.x + node.x * viewport.scale;
         const nodeTop = viewport.y + node.y * viewport.scale;
-        const nodeWidth = (node.width ?? 320) * viewport.scale;
-        const nodeHeight = (node.height ?? 220) * viewport.scale;
+        const nodeSize = getNodeSize(node);
+        const nodeWidth = nodeSize.width * viewport.scale;
+        const nodeHeight = nodeSize.height * viewport.scale;
 
         return !(
           nodeLeft + nodeWidth < selectionRect.x ||
@@ -219,10 +249,11 @@ export const CanvasBoard = ({
   return (
     <div
       ref={boardRef}
-      className="absolute inset-0 overflow-hidden select-none bg-[#0a0d11]"
+      className="absolute inset-0 overflow-hidden select-none"
       style={{
+        backgroundColor: 'var(--sf-canvas-board)',
         backgroundImage:
-          'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.09) 1px, transparent 0)',
+          'radial-gradient(circle at 1px 1px, var(--sf-canvas-dot) 1px, transparent 0)',
         backgroundPosition: `${viewport.x}px ${viewport.y}px`,
         backgroundSize: `${24 * viewport.scale}px ${24 * viewport.scale}px`,
         transition: animateViewport
@@ -290,7 +321,7 @@ export const CanvasBoard = ({
           if (!point) {
             return;
           }
-          const hoveredNodeId = getNodeIdAtCanvasPoint(
+          const hoveredNodeId = getConnectionTargetAtCanvasPoint(
             point.canvasX,
             point.canvasY,
             connectionPreview.sourceId,
@@ -377,7 +408,7 @@ export const CanvasBoard = ({
         if (connectionPreview) {
           const point = getCanvasPointFromClient(event.clientX, event.clientY);
           const targetNodeId = point
-            ? getNodeIdAtCanvasPoint(point.canvasX, point.canvasY, connectionPreview.sourceId)
+            ? getConnectionTargetAtCanvasPoint(point.canvasX, point.canvasY, connectionPreview.sourceId)
             : connectionPreview.targetNodeId;
 
           if (targetNodeId) {
@@ -463,7 +494,10 @@ export const CanvasBoard = ({
         });
       }}
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(38,161,112,0.08),transparent_18%),radial-gradient(circle_at_bottom_right,rgba(96,165,250,0.06),transparent_22%)]" />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ backgroundImage: 'var(--sf-canvas-board-aura)' }}
+      />
       {!nodes.length ? <EmptyCanvasState /> : null}
 
       {selectionRect ? (
@@ -561,6 +595,19 @@ export const CanvasBoard = ({
                 clientX: event.clientX,
                 clientY: event.clientY,
                 nodeId: node.id,
+              });
+            }}
+            onMeasure={(size) => {
+              setMeasuredNodeSizes((current) => {
+                const existing = current[node.id];
+                if (existing && existing.height === size.height && existing.width === size.width) {
+                  return current;
+                }
+
+                return {
+                  ...current,
+                  [node.id]: size,
+                };
               });
             }}
             onNavigateToMention={onNavigateToMention}

@@ -2,6 +2,22 @@
   color-scheme: dark;
   --sf-accent: #26a170;
   --sf-accent-soft: rgba(38, 161, 112, 0.18);
+  --sf-canvas-board: #0a0d11;
+  --sf-canvas-board-aura:
+    radial-gradient(circle at top left, rgba(38, 161, 112, 0.08), transparent 18%),
+    radial-gradient(circle at bottom right, rgba(96, 165, 250, 0.06), transparent 22%);
+  --sf-canvas-dot: rgba(255, 255, 255, 0.09);
+  --sf-canvas-input: rgba(16, 21, 28, 0.72);
+  --sf-canvas-node-ai: #171c1b;
+  --sf-canvas-node-board: #161a1f;
+  --sf-canvas-node-folder: #1b1a16;
+  --sf-canvas-node-note: #17191d;
+  --sf-canvas-node-task: #171920;
+  --sf-canvas-panel: rgba(15, 19, 25, 0.92);
+  --sf-canvas-panel-soft: rgba(11, 16, 22, 0.72);
+  --sf-canvas-shell: #080b10;
+  --sf-canvas-text: rgba(255, 255, 255, 0.96);
+  --sf-canvas-text-muted: rgba(203, 213, 225, 0.7);
   --sf-page-top: #0a1020;
   --sf-page-bottom: #040812;
   --sf-panel-bg: rgba(10, 16, 30, 0.82);
@@ -79,20 +95,90 @@ body,
   color: rgb(var(--color-foreground) / 0.9);
 }
 
+.sf-canvas-shell {
+  background: var(--sf-canvas-shell);
+  color: var(--sf-canvas-text);
+}
+
+.sf-canvas-panel {
+  border: 1px solid color-mix(in srgb, var(--sf-canvas-text-muted) 18%, transparent);
+  background: var(--sf-canvas-panel);
+  box-shadow: var(--sf-shadow-soft);
+  color: var(--sf-canvas-text);
+  backdrop-filter: blur(24px);
+}
+
+.sf-canvas-panel-soft {
+  border: 1px solid color-mix(in srgb, var(--sf-canvas-text-muted) 14%, transparent);
+  background: var(--sf-canvas-panel-soft);
+  box-shadow: var(--sf-shadow-soft);
+  color: var(--sf-canvas-text);
+  backdrop-filter: blur(20px);
+}
+
+.sf-canvas-input {
+  border: 1px solid color-mix(in srgb, var(--sf-canvas-text-muted) 22%, transparent);
+  background: var(--sf-canvas-input);
+  color: var(--sf-canvas-text);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.sf-canvas-input::placeholder {
+  color: color-mix(in srgb, var(--sf-canvas-text-muted) 80%, transparent);
+}
+
+.sf-canvas-input:hover {
+  border-color: color-mix(in srgb, var(--sf-canvas-text-muted) 34%, transparent);
+}
+
+.sf-canvas-input:focus {
+  outline: none;
+  border-color: rgb(var(--color-accent) / 0.66);
+  box-shadow: 0 0 0 4px rgb(var(--color-accent-soft) / 0.24);
+}
+
+.sf-canvas-chip {
+  border: 1px solid color-mix(in srgb, var(--sf-canvas-text-muted) 18%, transparent);
+  background: color-mix(in srgb, var(--sf-canvas-text) 4%, transparent);
+  color: var(--sf-canvas-text-muted);
+}
+
+.sf-native-select,
+.sf-native-select option {
+  background-color: rgb(var(--color-card) / 1);
+  color: rgb(var(--color-foreground) / 1);
+}
+
 .sf-divider {
   border-color: rgb(var(--color-line) / 0.72);
 }
 
 .sf-scrollbar::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 .sf-scrollbar::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.28);
+  border: 2px solid transparent;
+  background: color-mix(in srgb, var(--sf-canvas-text-muted) 46%, transparent);
+  background-clip: padding-box;
+  min-height: 28px;
 }
 
 .sf-scrollbar::-webkit-scrollbar-track {
   background: transparent;
+}
+
+.sf-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sf-canvas-text-muted) 46%, transparent) transparent;
+}
+
+.sf-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--sf-canvas-text-muted) 58%, transparent);
+  background-clip: padding-box;
 }

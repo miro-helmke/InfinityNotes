@@ -32,7 +32,7 @@ export const CanvasContextMenu = ({
 
   return (
     <div
-      className="fixed z-40 w-[248px] rounded-[22px] border border-white/[0.08] bg-[#11141a]/96 p-2 shadow-[0_28px_90px_-40px_rgba(0,0,0,0.96)] backdrop-blur-2xl"
+      className="sf-canvas-panel fixed z-40 w-[248px] rounded-[22px] p-2"
       style={{ left, top }}
       onPointerDown={(event) => event.stopPropagation()}
     >
@@ -51,11 +51,11 @@ export const CanvasContextMenu = ({
           >
             <Icon
               className={`mt-0.5 h-4 w-4 ${
-                item.tone === 'danger' ? 'text-rose-300' : 'text-white'
+                item.tone === 'danger' ? 'text-rose-300' : 'text-foreground'
               }`}
             />
             <div>
-              <div className={item.tone === 'danger' ? 'text-sm text-rose-100' : 'text-sm text-white'}>
+              <div className={item.tone === 'danger' ? 'text-sm text-rose-100' : 'text-sm text-foreground'}>
                 {item.label}
               </div>
               <div className="text-xs text-muted">{item.description}</div>
