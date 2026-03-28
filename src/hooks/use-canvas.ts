@@ -12,6 +12,14 @@ const invalidateCanvas = async (queryClient: ReturnType<typeof useQueryClient>) 
     queryClient.invalidateQueries({ queryKey: queryKeys.canvasConnections }),
     queryClient.invalidateQueries({ queryKey: queryKeys.canvasItems }),
     queryClient.invalidateQueries({ queryKey: queryKeys.prompts }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.folders }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.notes }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.tasks }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.chatThreads }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.chatMessages }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.chatContextPins }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.projectOverview }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.projectMemories }),
   ]);
 };
 
@@ -74,6 +82,10 @@ export const useWorkspaceMutations = () => {
         values: Partial<Pick<Workspace, 'is_default' | 'title'>>;
         workspaceId: string;
       }) => workspaceApi.update(workspaceId, values),
+      onSuccess: () => invalidateCanvas(queryClient),
+    }),
+    deleteWorkspace: useMutation({
+      mutationFn: (workspaceId: string) => workspaceApi.delete(workspaceId),
       onSuccess: () => invalidateCanvas(queryClient),
     }),
   };

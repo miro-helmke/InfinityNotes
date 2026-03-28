@@ -59,8 +59,20 @@ const englishTranslations = {
   },
   canvas: {
     assistant: {
+      aiBuilding: 'AI building...',
+      allowedBlocks: 'Build with',
+      allowedBlocksDescription: 'Choose which block types the AI is allowed to create.',
       askGemini: 'Ask Gemini...',
+      cancelBuild: 'Cancel build',
+      creationSettings: 'Creation settings',
       configure: 'Configure the orchestrator URL and Gemini key to use AI.',
+      enableAtLeastOneType: 'Enable at least one block type for AI creation.',
+      nodeTypes: {
+        heading: 'Headings',
+        note: 'Notes',
+        task: 'Tasks',
+        text: 'Text blocks',
+      },
       hideChat: 'Hide chat',
       hidePrompt: 'Hide prompt',
       legacyReady:
@@ -206,6 +218,9 @@ const englishTranslations = {
       deleteNode: (label: string) => `Delete ${label}`,
       deleteNodeDescription: (label: string) =>
         `Remove this ${label} from the canvas and workspace.`,
+      deleteWorkspace: 'Delete workspace',
+      deleteWorkspaceDescription:
+        'Delete this entire workspace, its chats, canvas blocks, notes, tasks, and project data.',
       freeTierCooldown: (seconds: number) =>
         `Gemini free-tier cooldown active. Retry in ${seconds}s.`,
       headingCreateFailed: 'The heading could not be created.',
@@ -234,6 +249,10 @@ const englishTranslations = {
       renameCanvasTabPrompt: 'Rename canvas tab',
       renameChatThreadPrompt: 'Rename chat thread',
       researchCanvas: 'Research Canvas',
+      workspaceDeleteConfirm: (title: string) =>
+        `Delete "${title}" and permanently remove its chats, canvas data, notes, tasks, and project history? This cannot be undone.`,
+      workspaceDeleteFailed: 'The workspace could not be deleted.',
+      workspaceDeleted: (title: string) => `Workspace deleted: ${title}.`,
       retryWithProviderMessage: (message: string, seconds: number) =>
         `${message} Retry in ${seconds}s.`,
       searchCollectionSubtitle: (notes: number, tasks: number) =>

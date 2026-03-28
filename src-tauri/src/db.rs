@@ -455,6 +455,12 @@ struct WorkspaceUpdatePayload {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct WorkspaceDeletePayload {
+    workspace_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct CanvasItemsPayload {
     workspace_id: String,
 }
@@ -1050,6 +1056,164 @@ fn ensure_default_workspace(connection: &Connection, owner_id: &str) -> AppResul
             title: DEFAULT_WORKSPACE_TITLE.to_string(),
         },
     )
+}
+
+fn delete_workspace(connection: &Connection, workspace_id: &str) -> AppResult<WorkspaceRecord> {
+    let workspace = get_workspace(connection, workspace_id)?
+        .ok_or_else(|| "Workspace could not be loaded.".to_string())?;
+    let owner_id = workspace.owner_id.clone();
+
+    connection
+        .execute_batch("BEGIN IMMEDIATE TRANSACTION")
+        .map_err(|error| error.to_string())?;
+
+    let delete_result: AppResult<()> = (|| {
+        connection
+            .execute(
+                "DELETE FROM migration_warnings
+                 WHERE entity_id = ?1
+                    OR entity_id IN (
+                      SELECT id FROM folders WHERE project_id = ?1
+                      UNION
+                      SELECT id FROM notes WHERE project_id = ?1
+                      UNION
+                      SELECT id FROM tasks WHERE project_id = ?1
+                      UNION
+                      SELECT id FROM canvas_items WHERE workspace_id = ?1
+                      UNION
+                      SELECT id FROM chat_threads WHERE project_id = ?1
+                      UNION
+                      SELECT id FROM chat_messages WHERE project_id = ?1
+                      UNION
+                      SELECT id FROM project_memories WHERE project_id = ?1
+                    )",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+
+        connection
+            .execute(
+                "DELETE FROM chat_messages_fts WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM project_memories_fts WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM notes_fts WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM tasks_fts WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+
+        connection
+            .execute(
+                "DELETE FROM point_events
+                 WHERE source_id IN (
+                   SELECT id FROM notes WHERE project_id = ?1
+                   UNION
+                   SELECT id FROM tasks WHERE project_id = ?1
+                 )",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+
+        connection
+            .execute(
+                "DELETE FROM chat_context_pins WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM chat_messages WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM project_memories WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM chat_threads WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM project_overviews WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM prompts WHERE workspace_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM canvas_connections WHERE workspace_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM canvas_items WHERE workspace_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM tasks WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM notes WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM folders WHERE project_id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+        connection
+            .execute(
+                "DELETE FROM workspaces WHERE id = ?1",
+                params![workspace_id],
+            )
+            .map_err(|error| error.to_string())?;
+
+        Ok(())
+    })();
+
+    if let Err(error) = delete_result {
+        let _ = connection.execute_batch("ROLLBACK");
+        return Err(error);
+    }
+
+    connection
+        .execute_batch("COMMIT")
+        .map_err(|error| error.to_string())?;
+
+    ensure_default_workspace(connection, &owner_id)
 }
 
 fn seed_default_folders(connection: &Connection, owner_id: &str, project_id: &str) -> AppResult<()> {
@@ -2156,6 +2320,10 @@ fn local_db_execute_inner(connection: &Connection, action: &str, payload: Option
                 get_workspace(connection, &payload.workspace_id)?
                     .ok_or_else(|| "Workspace konnte nicht aktualisiert werden.".to_string())?,
             )
+        }
+        "workspaces.delete" => {
+            let payload: WorkspaceDeletePayload = payload_required(payload)?;
+            serialize(delete_workspace(connection, &payload.workspace_id)?)
         }
         "canvasItems.list" => {
             let payload: CanvasItemsPayload = payload_required(payload)?;

@@ -2182,6 +2182,12 @@ const TOOL_PLAN_NAMES = [
 ];
 
 const TOOL_PLAN_NAME_SET = new Set(TOOL_PLAN_NAMES);
+const CLIENT_STREAM_TOOL_NAME_SET = new Set([
+  'create_canvas_nodes',
+  'create_note',
+  'create_tasks',
+]);
+const ALLOWED_NODE_TYPE_SET = new Set(['heading', 'note', 'task', 'text']);
 const geminiNextAllowedAtByModel = new Map();
 
 const STRUCTURED_TOOL_DESCRIPTIONS = {
@@ -2489,13 +2495,257 @@ const normalizePinContext = (value) => {
   });
 };
 
-const buildModelInstructionText = (contextText) =>
+const normalizeCanvasNodeEntries = (args) => {
+  if (Array.isArray(args)) {
+    return args.filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry));
+  }
+
+  return normalizeToolObjectArray(args?.nodes);
+};
+
+const normalizeAllowedNodeTypes = (value) => {
+  if (!Array.isArray(value)) {
+    return ['heading', 'note', 'task', 'text'];
+  }
+
+  const allowedNodeTypes = value.filter(
+    (entry) => typeof entry === 'string' && ALLOWED_NODE_TYPE_SET.has(entry),
+  );
+
+  return allowedNodeTypes.length ? [...new Set(allowedNodeTypes)] : ['heading', 'note', 'task', 'text'];
+};
+
+const inferPlaybackSection = ({ content = '', title = '', type }) => {
+  const haystack = `${safeString(title)} ${safeString(content)}`.toLowerCase();
+
+  if (type === 'task') {
+    return 'tasks';
+  }
+
+  if (type === 'note') {
+    if (/\b(risk|risks)\b/.test(haystack)) {
+      return 'risks';
+    }
+
+    if (/\b(question|questions|open question|open questions)\b/.test(haystack)) {
+      return 'questions';
+    }
+
+    if (/\b(feature|features|core function|core functions)\b/.test(haystack)) {
+      return 'features';
+    }
+
+    if (/\b(roadmap|phase|phases|mvp|launch)\b/.test(haystack)) {
+      return 'roadmap';
+    }
+
+    if (/\b(overview|summary|description|product)\b/.test(haystack)) {
+      return 'overview';
+    }
+
+    return 'notes';
+  }
+
+  if (type === 'heading') {
+    return 'header';
+  }
+
+  if (/\b(feature|features|core function|core functions)\b/.test(haystack)) {
+    return 'features';
+  }
+
+  if (/\b(roadmap|phase|phases|mvp|launch)\b/.test(haystack)) {
+    return 'roadmap';
+  }
+
+  if (/\b(risk|risks)\b/.test(haystack)) {
+    return 'risks';
+  }
+
+  if (/\b(question|questions|open question|open questions)\b/.test(haystack)) {
+    return 'questions';
+  }
+
+  if (/\b(overview|summary|description|product)\b/.test(haystack)) {
+    return 'overview';
+  }
+
+  return 'custom';
+};
+
+const toolCallToClientActions = (toolCall) => {
+  if (!toolCall || typeof toolCall !== 'object') {
+    return [];
+  }
+
+  switch (toolCall.name) {
+    case 'create_note':
+      return coerceNotePayloads(toolCall.args).map((note) => ({
+        content: safeString(note.content),
+        folderId: typeof note.folder_id === 'string' ? note.folder_id : undefined,
+        title: resolveEntityTitle(note.title, note.content, 'Untitled note'),
+        type: 'create_note',
+        ...(typeof note.x === 'number' && typeof note.y === 'number'
+          ? { x: note.x, y: note.y }
+          : {}),
+      }));
+    case 'create_tasks':
+      return coerceTaskEntries(toolCall.args).map((task) => ({
+        description: typeof task.description === 'string' ? task.description : '',
+        folderId: typeof task.folder_id === 'string' ? task.folder_id : undefined,
+        priority: normalizeTaskPriority(task.priority, 'medium'),
+        title: resolveEntityTitle(task.title, task.description, 'Untitled task'),
+        type: 'create_task',
+        ...(typeof task.x === 'number' && typeof task.y === 'number'
+          ? { x: task.x, y: task.y }
+          : {}),
+      }));
+    case 'create_canvas_nodes':
+      return normalizeCanvasNodeEntries(toolCall.args).map((node) => {
+        const mappedType = mapCanvasType(node?.type);
+        const content = safeString(node?.content);
+        const title = resolveEntityTitle(node?.title, content, 'Untitled node');
+        const position =
+          typeof node?.x === 'number' && typeof node?.y === 'number'
+            ? { x: node.x, y: node.y }
+            : {};
+
+        if (mappedType === 'note') {
+          return {
+            content,
+            title,
+            type: 'create_note',
+            ...position,
+          };
+        }
+
+        if (mappedType === 'task') {
+          return {
+            description: content,
+            priority: normalizeTaskPriority(node?.priority, 'medium'),
+            title,
+            type: 'create_task',
+            ...position,
+          };
+        }
+
+        return {
+          content,
+          title,
+          type:
+            mappedType === 'board'
+              ? 'create_board'
+              : mappedType === 'ai_result'
+                ? 'create_ai_result'
+                : 'create_text',
+          ...(mappedType === 'text'
+            ? {
+                variant:
+                  typeof node?.meta?.variant === 'string' && node.meta.variant === 'h1'
+                    ? 'h1'
+                    : 'body',
+              }
+            : {}),
+          ...position,
+        };
+      });
+    default:
+      return [];
+  }
+};
+
+const toolCallToPlaybackSteps = (toolCall) => {
+  if (!toolCall || typeof toolCall !== 'object') {
+    return [];
+  }
+
+  switch (toolCall.name) {
+    case 'create_note':
+      return coerceNotePayloads(toolCall.args).map((note) => {
+        const content = safeString(note.content);
+        const title = resolveEntityTitle(note.title, content, 'Untitled note');
+        return {
+          content,
+          folderId: typeof note.folder_id === 'string' ? note.folder_id : undefined,
+          section: inferPlaybackSection({ content, title, type: 'note' }),
+          title,
+          type: 'note',
+        };
+      });
+    case 'create_tasks':
+      return coerceTaskEntries(toolCall.args).map((task) => {
+        const content = typeof task.description === 'string' ? task.description : '';
+        const title = resolveEntityTitle(task.title, task.description, 'Untitled task');
+        return {
+          content,
+          folderId: typeof task.folder_id === 'string' ? task.folder_id : undefined,
+          priority: normalizeTaskPriority(task.priority, 'medium'),
+          section: 'tasks',
+          status: normalizeTaskStatus(task.status, 'open'),
+          title,
+          type: 'task',
+        };
+      });
+    case 'create_canvas_nodes':
+      return normalizeCanvasNodeEntries(toolCall.args).map((node) => {
+        const mappedType = mapCanvasType(node?.type);
+        const content = safeString(node?.content);
+        const title = resolveEntityTitle(node?.title, content, 'Untitled node');
+
+        if (mappedType === 'note') {
+          return {
+            content,
+            section: inferPlaybackSection({ content, title, type: 'note' }),
+            title,
+            type: 'note',
+          };
+        }
+
+        if (mappedType === 'task') {
+          return {
+            content,
+            priority: normalizeTaskPriority(node?.priority, 'medium'),
+            section: 'tasks',
+            status: normalizeTaskStatus(node?.status, 'open'),
+            title,
+            type: 'task',
+          };
+        }
+
+        return {
+          content,
+          section: inferPlaybackSection({
+            content,
+            title,
+            type: mappedType === 'text' && node?.meta?.variant === 'h1' ? 'heading' : 'text',
+          }),
+          title,
+          type: mappedType === 'text' && node?.meta?.variant === 'h1' ? 'heading' : 'text',
+        };
+      });
+    default:
+      return [];
+  }
+};
+
+const buildModelInstructionText = ({ allowedNodeTypes, contextText }) =>
   [
     'You are the StudyFlow project copilot.',
     'You receive enough project context up front and must respond with one JSON object matching the response schema.',
     'Return only valid JSON. Do not wrap it in markdown fences or add any explanatory text.',
     'There will be no second model call, so decide everything in this one response.',
+    'Treat the latest user message as a delta request, not a request to replay the entire project or previous assistant outputs.',
+    'Never recreate, restate, or duplicate blocks, notes, tasks, sections, plans, or structures that already exist in the visible canvas, selected nodes, pinned context, retrieval hits, thread summary, or recent history unless the user explicitly asks to regenerate, replace, duplicate, or rebuild them.',
+    'If the user asks to add more, continue from the existing project state and create only the new missing pieces needed for that latest request.',
+    'Before emitting any create_* toolCall, check whether an equivalent item already exists in the provided context. If it already exists, prefer no-op or update_* instead of creating a duplicate.',
+    'Recent history is reference only. Never turn earlier user requests from history into fresh toolCalls unless the latest user message explicitly asks to revisit them.',
+    'If an earlier request already produced content, assume that content already exists unless the latest user message clearly says to remake it.',
     'Use toolCalls only for persistent mutations that should happen after this response.',
+    'For visual project-building requests, order create toolCalls in the exact build order you want the client to play back.',
+    'Prefer small, logically progressive visual creation steps over one giant batch. Each created block should feel like a clear next step in the plan.',
+    'Do not rely on x/y coordinates for structured project builds. The client owns layout.',
+    `Only create these visual node types unless the user explicitly asks otherwise: ${allowedNodeTypes.join(', ')}.`,
+    'Never create disallowed visual node types.',
     'For delete_canvas_nodes, prefer exact ids from Selected nodes detail or Visible nodes detail. If the user wants to clear the current canvas, use scope "visible". If the user wants to delete selected elements, use scope "selected".',
     'Use threadSummary to keep the chat compact.',
     'Use projectOverviewPatch when the project overview should change.',
@@ -2509,7 +2759,7 @@ const buildModelInstructionText = (contextText) =>
     contextText,
   ].join('\n');
 
-const buildGeminiRequestContents = ({ contents, contextText }) => {
+const buildGeminiRequestContents = ({ allowedNodeTypes, contents, contextText }) => {
   if (MODEL_SUPPORTS_SYSTEM_INSTRUCTION) {
     return contents;
   }
@@ -2518,7 +2768,7 @@ const buildGeminiRequestContents = ({ contents, contextText }) => {
     {
       parts: [
         {
-          text: `${buildModelInstructionText(contextText)}\n\nUser request follows in the next message.`,
+          text: `${buildModelInstructionText({ allowedNodeTypes, contextText })}\n\nUser request follows in the next message.`,
         },
       ],
       role: 'user',
@@ -2534,13 +2784,13 @@ const extractText = (parts = []) =>
     .join('\n')
     .trim();
 
-const callGemini = async ({ contents, contextText }) => {
+const callGemini = async ({ allowedNodeTypes, contents, contextText }) => {
   const reservedCooldown = reserveGeminiSlot(GEMINI_MODEL);
   if (reservedCooldown) {
     throw new GeminiRateLimitError(reservedCooldown);
   }
 
-  const requestContents = buildGeminiRequestContents({ contents, contextText });
+  const requestContents = buildGeminiRequestContents({ allowedNodeTypes, contents, contextText });
   const requestBody = {
     contents: requestContents,
     generationConfig: {
@@ -2557,7 +2807,7 @@ const callGemini = async ({ contents, contextText }) => {
           systemInstruction: {
             parts: [
               {
-                text: buildModelInstructionText(contextText),
+                text: buildModelInstructionText({ allowedNodeTypes, contextText }),
               },
             ],
           },
@@ -2632,12 +2882,12 @@ const callGemini = async ({ contents, contextText }) => {
 const normalizeHistoryForPrompt = (history) =>
   (Array.isArray(history) ? history : [])
     .filter((entry) => entry && typeof entry.content === 'string' && entry.content.trim())
-    .filter((entry) => entry.role === 'user' || entry.role === 'assistant')
+    .filter((entry) => entry.role === 'user')
     .filter((entry) => {
       const content = entry.content.trim().toLowerCase();
       return !content.startsWith('supabase request failed:') && !content.startsWith('gemini request failed:');
     })
-    .slice(-8);
+    .slice(-3);
 
 const summarizeContextEntities = (entities, mapper, limit = 4) =>
   (Array.isArray(entities) ? entities : [])
@@ -2702,6 +2952,7 @@ const handleRespond = async (request) => {
   const payload = await readBody(request);
 
   const {
+    allowedNodeTypes = [],
     message = '',
     pinnedContextIds = [],
     projectId,
@@ -2722,6 +2973,7 @@ const handleRespond = async (request) => {
         'Gemini is not configured on the local orchestrator yet. Set GEMINI_API_KEY and restart the service.',
       executedTools: [],
       pinContext: [],
+      playbackSteps: [],
       projectOverviewPatch: null,
       threadSummary: '',
     });
@@ -2733,6 +2985,7 @@ const handleRespond = async (request) => {
   }
 
   const project = getProjectAccess(db, projectId, bootstrap.activeProfileId);
+  const normalizedAllowedNodeTypes = normalizeAllowedNodeTypes(allowedNodeTypes);
   const context = await loadContext({
     db,
     message,
@@ -2798,6 +3051,8 @@ const handleRespond = async (request) => {
     `Project overview vision: ${context.overview?.vision ?? ''}`,
     `Project overview status: ${context.overview?.current_status ?? ''}`,
     `Thread summary: ${context.thread?.summary ?? ''}`,
+    `Latest user request: ${message.trim()}`,
+    `Allowed visual node types: ${normalizedAllowedNodeTypes.join(', ')}`,
     `Selected node ids: ${selectedNodeIds.join(', ') || 'none'}`,
     `Selected nodes detail: ${JSON.stringify(selectedNodeSummaries)}`,
     `Visible node ids: ${visibleNodeIds.join(', ') || 'none'}`,
@@ -2813,11 +3068,19 @@ const handleRespond = async (request) => {
   });
 
   try {
-    const plan = await callGemini({ contents, contextText });
+    const plan = await callGemini({ allowedNodeTypes: normalizedAllowedNodeTypes, contents, contextText });
     const executedTools = [];
+    const clientActions = [];
+    const playbackSteps = [];
     const layoutState = { nextSpawnIndex: 0 };
 
     for (const toolCall of plan.toolCalls) {
+      if (CLIENT_STREAM_TOOL_NAME_SET.has(toolCall.name)) {
+        clientActions.push(...toolCallToClientActions(toolCall));
+        playbackSteps.push(...toolCallToPlaybackSteps(toolCall));
+        continue;
+      }
+
       const result = await executeTool({
         args: toolCall.args,
         db,
@@ -2920,10 +3183,11 @@ const handleRespond = async (request) => {
       : plan.pinContext;
 
     return json(200, {
-      actions: [],
+      actions: clientActions,
       assistantMessage,
       executedTools,
       pinContext,
+      playbackSteps,
       projectOverviewPatch,
       threadSummary,
       updatedEntities: executedTools.map((tool) => tool.name),

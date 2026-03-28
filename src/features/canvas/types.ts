@@ -39,6 +39,51 @@ export interface CanvasMentionableNode {
   title: string;
 }
 
+export type CanvasAllowedNodeType = 'heading' | 'note' | 'task' | 'text';
+
+export type CanvasPlaybackSection =
+  | 'custom'
+  | 'features'
+  | 'header'
+  | 'notes'
+  | 'overview'
+  | 'questions'
+  | 'risks'
+  | 'roadmap'
+  | 'tasks';
+
+export type CanvasPlaybackStep =
+  | {
+      content?: string;
+      folderId?: string;
+      section: CanvasPlaybackSection;
+      title: string;
+      type: 'heading';
+    }
+  | {
+      content?: string;
+      folderId?: string;
+      section: CanvasPlaybackSection;
+      title: string;
+      type: 'note';
+    }
+  | {
+      content?: string;
+      folderId?: string;
+      priority?: TaskPriority;
+      section: CanvasPlaybackSection;
+      status?: TaskStatus;
+      title: string;
+      type: 'task';
+    }
+  | {
+      content?: string;
+      folderId?: string;
+      section: CanvasPlaybackSection;
+      title: string;
+      type: 'text';
+    };
+
 export interface ProjectOverviewPatch {
   active_tasks?: string[];
   current_status?: string;
@@ -132,6 +177,7 @@ export interface CanvasAgentResponse {
   executedTools?: CanvasAgentExecutedTool[];
   message: string;
   pinContext?: CanvasPinContext[];
+  playbackSteps?: CanvasPlaybackStep[];
   projectOverviewPatch?: ProjectOverviewPatch;
   threadSummary?: string;
 }

@@ -7,9 +7,11 @@ import { CanvasItemRenderer } from './canvas-item-renderer';
 import { EmptyCanvasState } from './empty-canvas-state';
 
 interface CanvasBoardProps {
+  aiTouchedNodeIds: string[];
   animateViewport: boolean;
   connectionDraftStartId: string | null;
   connections: CanvasConnection[];
+  draftNode: CanvasNodeSnapshot | null;
   editingNodeId: string | null;
   mentionableNodes: CanvasMentionableNode[];
   nodes: CanvasNodeSnapshot[];
@@ -95,9 +97,11 @@ const buildConnectionPath = (
 };
 
 export const CanvasBoard = ({
+  aiTouchedNodeIds,
   animateViewport,
   connectionDraftStartId,
   connections,
+  draftNode,
   editingNodeId,
   mentionableNodes,
   nodes,
@@ -125,6 +129,7 @@ export const CanvasBoard = ({
   const dragStateRef = useRef<DragState | null>(null);
 
   const selectedNodeIdSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
+  const aiTouchedNodeIdSet = useMemo(() => new Set(aiTouchedNodeIds), [aiTouchedNodeIds]);
   const nodeLookup = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const getNodeSize = useCallback((node: CanvasNodeSnapshot) =>
     measuredNodeSizes[node.id] ?? {
@@ -582,6 +587,7 @@ export const CanvasBoard = ({
 
         {nodes.map((node) => (
           <CanvasItemRenderer
+            aiTouched={aiTouchedNodeIdSet.has(node.id)}
             connectingModeActive={connectionDraftStartId !== null}
             connectingFrom={connectionDraftStartId === node.id}
             connectionTarget={connectionPreview?.targetNodeId === node.id}
@@ -661,6 +667,31 @@ export const CanvasBoard = ({
             selected={selectedNodeId === node.id || selectedNodeIdSet.has(node.id)}
           />
         ))}
+        {draftNode ? (
+          <div className="pointer-events-none">
+            <CanvasItemRenderer
+              aiPlaybackActive
+              aiTouched={false}
+              connectingModeActive={false}
+              connectingFrom={false}
+              connectionTarget={false}
+              editing={false}
+              interactive={false}
+              mentionableNodes={mentionableNodes}
+              node={draftNode}
+              onCommitEdit={() => undefined}
+              onContextMenu={() => undefined}
+              onMeasure={() => undefined}
+              onNavigateToMention={() => undefined}
+              onPointerDown={() => undefined}
+              onSelect={() => undefined}
+              onStartConnectionPreview={() => undefined}
+              onStartEdit={() => undefined}
+              onStartConnect={() => undefined}
+              selected
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   );

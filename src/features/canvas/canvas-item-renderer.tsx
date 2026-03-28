@@ -27,10 +27,13 @@ import {
 import type { CanvasMentionableNode, CanvasNodeSnapshot } from './types';
 
 interface CanvasItemRendererProps {
+  aiPlaybackActive?: boolean;
+  aiTouched: boolean;
   connectingModeActive: boolean;
   connectingFrom: boolean;
   connectionTarget: boolean;
   editing: boolean;
+  interactive?: boolean;
   mentionableNodes: CanvasMentionableNode[];
   node: CanvasNodeSnapshot;
   onCommitEdit: (values: { content: string; height?: number; status?: TaskStatus; title: string }) => void;
@@ -132,10 +135,13 @@ const colorWithAlpha = (value: string, alpha: number) => {
 };
 
 export const CanvasItemRenderer = ({
+  aiPlaybackActive = false,
+  aiTouched,
   connectingModeActive,
   connectingFrom,
   connectionTarget,
   editing,
+  interactive = true,
   mentionableNodes,
   node,
   onCommitEdit,
@@ -569,7 +575,11 @@ export const CanvasItemRenderer = ({
     } as const;
   }, [collectionAccentColor, selected]);
 
-  const showConnectionHandles = !editing && node.kind !== 'folder' && (selected || connectingFrom || connectingModeActive);
+  const showConnectionHandles =
+    interactive &&
+    !editing &&
+    node.kind !== 'folder' &&
+    (selected || connectingFrom || connectingModeActive);
 
   const renderConnectionHandles = () => {
     if (!showConnectionHandles) {
@@ -634,6 +644,11 @@ export const CanvasItemRenderer = ({
         className={cn(
           'group absolute rounded-[20px] border text-left transition duration-200',
           isEditable ? 'select-text' : 'select-none',
+          aiPlaybackActive
+            ? 'animate-pulse border-sky-300/[0.78] ring-2 ring-sky-300/[0.34] shadow-[0_24px_72px_-42px_rgba(56,189,248,0.78)]'
+            : aiTouched
+              ? 'border-sky-300/[0.5] ring-1 ring-sky-300/[0.28] shadow-[0_24px_72px_-42px_rgba(56,189,248,0.7)]'
+              : null,
           connectingFrom
             ? 'border-sky-400/[0.45] bg-sky-400/[0.07] shadow-[0_24px_70px_-40px_rgba(56,189,248,0.55)]'
             : selected
@@ -646,11 +661,11 @@ export const CanvasItemRenderer = ({
           top: node.y,
           width: node.width ?? (isHeading ? 520 : 420),
         }}
-        onClick={onSelect}
+        onClick={interactive ? onSelect : undefined}
         onContextMenu={handleContextMenu}
-        onDoubleClick={handleContainerDoubleClick}
+        onDoubleClick={interactive ? handleContainerDoubleClick : undefined}
         onDragStart={(event) => event.preventDefault()}
-        onPointerDown={handleDragPointerDown}
+        onPointerDown={interactive ? handleDragPointerDown : undefined}
       >
         {renderConnectionHandles()}
         <div className="flex items-start justify-between gap-3 px-4 pt-4">
@@ -782,6 +797,11 @@ export const CanvasItemRenderer = ({
         'group absolute rounded-[26px] border p-4 text-left text-foreground shadow-[0_30px_90px_-52px_rgba(0,0,0,0.92)] transition duration-200',
         isEditable ? 'select-text' : 'select-none',
         meta.surfaceClass,
+        aiPlaybackActive
+          ? 'animate-pulse border-sky-300/[0.78] ring-2 ring-sky-300/[0.34] shadow-[0_24px_72px_-42px_rgba(56,189,248,0.78)]'
+          : aiTouched
+            ? 'border-sky-300/[0.5] ring-1 ring-sky-300/[0.28] shadow-[0_24px_72px_-42px_rgba(56,189,248,0.7)]'
+            : null,
         connectingFrom
           ? 'border-sky-400/[0.45] ring-1 ring-sky-400/[0.24] shadow-[0_26px_70px_-44px_rgba(56,189,248,0.55)]'
           : selected
@@ -799,11 +819,11 @@ export const CanvasItemRenderer = ({
         top: node.y,
         width: node.width ?? 300,
       }}
-      onClick={onSelect}
+      onClick={interactive ? onSelect : undefined}
       onContextMenu={handleContextMenu}
-      onDoubleClick={handleContainerDoubleClick}
+      onDoubleClick={interactive ? handleContainerDoubleClick : undefined}
       onDragStart={(event) => event.preventDefault()}
-      onPointerDown={handleDragPointerDown}
+      onPointerDown={interactive ? handleDragPointerDown : undefined}
     >
       {renderConnectionHandles()}
       <div

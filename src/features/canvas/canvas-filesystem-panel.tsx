@@ -40,6 +40,10 @@ interface CanvasFilesystemPanelProps {
   onOpenSettings: () => void;
   onRenameCollection: (collectionId: string, nextTitle: string) => void;
   onUpdateCollectionColor: (collectionId: string, nextColor: string) => void;
+  onWorkspaceContextMenu: (
+    workspaceId: string,
+    position: { x: number; y: number },
+  ) => void;
   onRenameWorkspace: (workspaceId: string) => void;
   onSelectCollection: (collectionId: string) => void;
   onSelectNode: (nodeId: string) => void;
@@ -78,6 +82,7 @@ export const CanvasFilesystemPanel = ({
   onOpenSettings,
   onRenameCollection,
   onUpdateCollectionColor,
+  onWorkspaceContextMenu,
   onRenameWorkspace,
   onSelectCollection,
   onSelectNode,
@@ -114,6 +119,15 @@ export const CanvasFilesystemPanel = ({
     event.preventDefault();
     event.stopPropagation();
     onNodeContextMenu(nodeId, { x: event.clientX, y: event.clientY });
+  };
+
+  const handleWorkspaceContextMenu = (
+    event: MouseEvent<HTMLButtonElement | HTMLDivElement>,
+    workspaceId: string,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onWorkspaceContextMenu(workspaceId, { x: event.clientX, y: event.clientY });
   };
 
   const startRenamingCollection = (collectionId: string) => {
@@ -250,6 +264,7 @@ export const CanvasFilesystemPanel = ({
                 type="button"
                 onClick={() => onSelectWorkspace(workspace.id)}
                 onDoubleClick={() => onRenameWorkspace(workspace.id)}
+                onContextMenu={(event) => handleWorkspaceContextMenu(event, workspace.id)}
                 title={workspace.title}
                 className={cn(
                   'flex h-10 w-10 items-center justify-center rounded-[14px] border text-[12px] font-semibold uppercase tracking-[0.12em] transition',
@@ -292,7 +307,14 @@ export const CanvasFilesystemPanel = ({
         <div className="border-b border-white/[0.06] px-3 py-3">
           <div className="text-[10px] uppercase tracking-[0.2em] text-muted">{text.canvas.filesystem.workspaceFiles}</div>
           <div className="mt-2 flex items-center justify-between gap-2">
-            <div className="min-w-0">
+            <div
+              className="min-w-0 flex-1"
+              onContextMenu={
+                activeWorkspaceId
+                  ? (event) => handleWorkspaceContextMenu(event, activeWorkspaceId)
+                  : undefined
+              }
+            >
               <div className="truncate text-sm font-medium text-foreground">{activeWorkspaceTitle}</div>
               <div className="text-[11px] text-muted">{text.canvas.filesystem.autoSavedInfinityCanvas}</div>
             </div>

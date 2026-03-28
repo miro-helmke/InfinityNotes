@@ -1,6 +1,7 @@
 import { env } from '@/lib/env';
 
 import type {
+  CanvasAllowedNodeType,
   CanvasAgentRateLimitPayload,
   CanvasAgentResponse,
   CanvasChatMessage,
@@ -107,8 +108,10 @@ export const runCanvasAgent = async ({
   threadId,
   pinnedContextIds,
   selectedNodeId,
+  allowedNodeTypes,
   viewport,
 }: {
+  allowedNodeTypes: CanvasAllowedNodeType[];
   messages: CanvasChatMessage[];
   nodes: CanvasNodeSnapshot[];
   prompt: string;
@@ -125,6 +128,7 @@ export const runCanvasAgent = async ({
     const response = await fetch(`${env.canvasOrchestratorUrl.replace(/\/$/, '')}/v1/chat/respond`, {
       body: JSON.stringify({
         message: prompt,
+        allowedNodeTypes,
         pinnedContextIds: safePinnedContextIds,
         projectId,
         selectedNodeIds: safeSelectedNodeIds,
@@ -167,6 +171,7 @@ export const runCanvasAgent = async ({
       executedTools: Array.isArray(json.executedTools) ? json.executedTools : [],
       message: json.assistantMessage ?? json.message ?? '',
       pinContext: Array.isArray(json.pinContext) ? json.pinContext : [],
+      playbackSteps: Array.isArray(json.playbackSteps) ? json.playbackSteps : [],
       projectOverviewPatch: json.projectOverviewPatch,
       threadSummary: json.threadSummary,
     } satisfies CanvasAgentResponse;

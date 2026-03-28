@@ -29,6 +29,10 @@ export const workspaceApi = {
   async update(workspaceId: string, values: WorkspaceUpdate) {
     return invokeLocalDb<Workspace>('workspaces.update', { workspaceId, values });
   },
+
+  async delete(workspaceId: string) {
+    return invokeLocalDb<Workspace>('workspaces.delete', { workspaceId });
+  },
 };
 
 export const canvasItemApi = {

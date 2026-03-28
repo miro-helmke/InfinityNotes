@@ -50,10 +50,13 @@ import { CanvasFilesystemPanel } from './canvas-filesystem-panel';
 import { CanvasSearchBar } from './canvas-search-bar';
 import { CanvasZoomDock } from './canvas-zoom-dock';
 import type {
+  CanvasAllowedNodeType,
   CanvasAgentAction,
   CanvasChatMessage,
   CanvasMentionableNode,
   CanvasNodeSnapshot,
+  CanvasPlaybackSection,
+  CanvasPlaybackStep,
   CanvasViewport,
 } from './types';
 
@@ -116,6 +119,12 @@ type ContextMenuState =
   | {
       clientX: number;
       clientY: number;
+      kind: 'workspace';
+      workspaceId: string;
+    }
+  | {
+      clientX: number;
+      clientY: number;
       connectionId: string;
       kind: 'connection';
     }
@@ -131,6 +140,10 @@ const INITIAL_VIEWPORT: CanvasViewport = {
   x: 140,
   y: 100,
 };
+const AI_STEP_DELAY_MS = 180;
+const AI_HIGHLIGHT_CLEAR_DELAY_MS = 900;
+const AUTO_CONNECT_STORAGE_KEY = 'studyflow.canvas.autoConnect';
+const ALLOWED_NODE_TYPES_STORAGE_KEY = 'studyflow.canvas.allowedNodeTypes';
 
 const VIEWPORT_TRANSITION_MS = 520;
 const DEFAULT_FOLDER_COLORS = ['#3559f6', '#2aa889', '#d97706', '#7c3aed', '#e11d48'];
@@ -221,6 +234,205 @@ const createMessage = (
   role,
 });
 
+const rectanglesOverlap = (
+  a: { height: number; width: number; x: number; y: number },
+  b: { height: number; width: number; x: number; y: number },
+) =>
+  a.x < b.x + b.width &&
+  a.x + a.width > b.x &&
+  a.y < b.y + b.height &&
+  a.y + a.height > b.y;
+
+const estimateAgentActionSize = (action: CanvasAgentAction) => {
+  switch (action.type) {
+    case 'create_text':
+      return action.variant === 'h1'
+        ? { height: 120, width: 560 }
+        : { height: 180, width: 420 };
+    case 'create_board':
+      return { height: 260, width: 360 };
+    case 'create_ai_result':
+      return { height: 220, width: 340 };
+    case 'create_note':
+    case 'create_task':
+      return { height: 220, width: 320 };
+    default:
+      return { height: 220, width: 320 };
+  }
+};
+
+const inferPlaybackSectionFromText = (
+  value: string,
+  fallback: CanvasPlaybackSection,
+): CanvasPlaybackSection => {
+  const normalized = value.toLowerCase();
+
+  if (/\b(feature|features|core function|core functions)\b/.test(normalized)) {
+    return 'features';
+  }
+
+  if (/\b(roadmap|phase|phases|mvp|launch)\b/.test(normalized)) {
+    return 'roadmap';
+  }
+
+  if (/\b(risk|risks)\b/.test(normalized)) {
+    return 'risks';
+  }
+
+  if (/\b(question|questions|open question|open questions)\b/.test(normalized)) {
+    return 'questions';
+  }
+
+  if (/\b(overview|summary|description|product)\b/.test(normalized)) {
+    return 'overview';
+  }
+
+  return fallback;
+};
+
+const actionToPlaybackStep = (action: CanvasAgentAction): CanvasPlaybackStep | null => {
+  switch (action.type) {
+    case 'create_note': {
+      const content = action.content ?? '';
+      const title = action.title.trim();
+      return {
+        content,
+        folderId: action.folderId,
+        section: inferPlaybackSectionFromText(`${title} ${content}`, 'notes'),
+        title,
+        type: 'note',
+      };
+    }
+    case 'create_task': {
+      const content = action.description ?? '';
+      return {
+        content,
+        folderId: action.folderId,
+        priority: action.priority,
+        section: 'tasks',
+        status: 'open',
+        title: action.title.trim(),
+        type: 'task',
+      };
+    }
+    case 'create_text':
+      return {
+        content: action.content ?? '',
+        section:
+          action.variant === 'h1'
+            ? 'header'
+            : inferPlaybackSectionFromText(`${action.title} ${action.content ?? ''}`, 'custom'),
+        title: action.title.trim(),
+        type: action.variant === 'h1' ? 'heading' : 'text',
+      };
+    case 'create_board':
+    case 'create_ai_result':
+      return {
+        content: action.content ?? '',
+        section: 'custom',
+        title: action.title.trim(),
+        type: 'text',
+      };
+    default:
+      return null;
+  }
+};
+
+const estimatePlaybackStepSize = (
+  step: CanvasPlaybackStep,
+  overrides?: { content?: string; title?: string },
+) => {
+  const title = (overrides?.title ?? step.title).trim();
+  const content = (overrides?.content ?? step.content ?? '').trim();
+  const contentLines = Math.max(1, content.split('\n').length);
+  const contentDensity = Math.ceil(Math.max(content.length - 120, 0) / 64);
+
+  if (step.type === 'heading') {
+    return {
+      height: Math.max(128, 120 + Math.ceil(content.length / 80) * 18),
+      width: Math.max(520, Math.min(760, 500 + title.length * 4)),
+    };
+  }
+
+  if (step.type === 'text') {
+    return {
+      height: Math.max(180, 150 + contentLines * 18 + contentDensity * 10),
+      width: 440,
+    };
+  }
+
+  return {
+    height: Math.max(220, 168 + contentLines * 18 + contentDensity * 12),
+    width: 320,
+  };
+};
+
+const playbackStepKind = (step: CanvasPlaybackStep): CanvasNodeSnapshot['kind'] => {
+  switch (step.type) {
+    case 'note':
+      return 'note';
+    case 'task':
+      return 'task';
+    case 'heading':
+    case 'text':
+      return 'text';
+  }
+};
+
+const createDraftNodeFromPlaybackStep = (
+  step: CanvasPlaybackStep,
+  position: { x: number; y: number },
+  overrides?: { content?: string; title?: string },
+): CanvasNodeSnapshot => {
+  const title = overrides?.title ?? step.title;
+  const content = overrides?.content ?? step.content ?? '';
+  const size = estimatePlaybackStepSize(step, { content, title });
+
+  return {
+    content,
+    entityId: '__ai-draft__',
+    height: size.height,
+    id: '__ai-draft__',
+    kind: playbackStepKind(step),
+    priority: step.type === 'task' ? step.priority : undefined,
+    status: step.type === 'task' ? step.status ?? 'open' : undefined,
+    title,
+    variant: step.type === 'heading' ? 'h1' : step.type === 'text' ? 'body' : undefined,
+    width: size.width,
+    x: position.x,
+    y: position.y,
+  };
+};
+
+const isAutoConnectPlaybackSection = (section: CanvasPlaybackSection) =>
+  section === 'roadmap' || section === 'tasks';
+
+const DEFAULT_ALLOWED_NODE_TYPES: CanvasAllowedNodeType[] = ['heading', 'note', 'task', 'text'];
+
+const isPlaybackStepAllowed = (
+  step: CanvasPlaybackStep,
+  allowedNodeTypes: CanvasAllowedNodeType[],
+) => allowedNodeTypes.includes(step.type);
+
+const isCanvasActionAllowed = (
+  action: CanvasAgentAction,
+  allowedNodeTypes: CanvasAllowedNodeType[],
+) => {
+  switch (action.type) {
+    case 'create_note':
+      return allowedNodeTypes.includes('note');
+    case 'create_task':
+      return allowedNodeTypes.includes('task');
+    case 'create_text':
+      return allowedNodeTypes.includes(action.variant === 'h1' ? 'heading' : 'text');
+    case 'create_ai_result':
+    case 'create_board':
+      return allowedNodeTypes.includes('text');
+    default:
+      return true;
+  }
+};
+
 const focusScaleForBounds = (width: number, height: number) => {
   if (typeof window === 'undefined') {
     return 1;
@@ -230,6 +442,9 @@ const focusScaleForBounds = (width: number, height: number) => {
   const availableHeight = Math.max(window.innerHeight - 280, 420);
   return clampScale(Math.min(1.08, availableWidth / width, availableHeight / height));
 };
+
+const focusScaleForSize = (width: number, height: number) =>
+  focusScaleForBounds(Math.max(width + 220, 420), Math.max(height + 180, 320));
 
 const getViewportCenterSpawn = (viewport: CanvasViewport, index: number) => {
   const windowWidth = typeof window === 'undefined' ? 1440 : window.innerWidth;
@@ -279,6 +494,42 @@ export const CanvasWorkspace = () => {
   const [assistantExpanded, setAssistantExpanded] = useState(false);
   const [assistantDockCollapsed, setAssistantDockCollapsed] = useState(false);
   const [assistantCooldownUntil, setAssistantCooldownUntil] = useState<number | null>(null);
+  const [assistantAutoConnect, setAssistantAutoConnect] = useState<boolean>(() => {
+    if (typeof window === 'undefined') {
+      return true;
+    }
+
+    const saved = window.localStorage.getItem(AUTO_CONNECT_STORAGE_KEY);
+    return saved === null ? true : saved === 'true';
+  });
+  const [allowedNodeTypes, setAllowedNodeTypes] = useState<CanvasAllowedNodeType[]>(() => {
+    if (typeof window === 'undefined') {
+      return DEFAULT_ALLOWED_NODE_TYPES;
+    }
+
+    const saved = window.localStorage.getItem(ALLOWED_NODE_TYPES_STORAGE_KEY);
+    if (!saved) {
+      return DEFAULT_ALLOWED_NODE_TYPES;
+    }
+
+    try {
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) {
+        return DEFAULT_ALLOWED_NODE_TYPES;
+      }
+
+      const normalized = parsed.filter((entry): entry is CanvasAllowedNodeType =>
+        DEFAULT_ALLOWED_NODE_TYPES.includes(entry),
+      );
+
+      return normalized.length ? normalized : DEFAULT_ALLOWED_NODE_TYPES;
+    } catch {
+      return DEFAULT_ALLOWED_NODE_TYPES;
+    }
+  });
+  const [aiTouchedNodeIds, setAiTouchedNodeIds] = useState<string[]>([]);
+  const [aiDraftNode, setAiDraftNode] = useState<CanvasNodeSnapshot | null>(null);
+  const [isAiPlaybackActive, setIsAiPlaybackActive] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [positionDrafts, setPositionDrafts] = useState<Record<string, { x: number; y: number }>>({});
   const [prompt, setPrompt] = useState('');
@@ -300,6 +551,8 @@ export const CanvasWorkspace = () => {
   const canvasIdByHistoryIdRef = useRef<Record<string, string | null>>({});
   const manualCanvasMutationRef = useRef(0);
   const viewportAnimationTimeoutRef = useRef<number | null>(null);
+  const aiHighlightTimeoutRef = useRef<number | null>(null);
+  const aiPlaybackRunIdRef = useRef(0);
   const syncInFlightRef = useRef(false);
 
   const chatThreads = chatThreadsQuery.data ?? [];
@@ -315,6 +568,30 @@ export const CanvasWorkspace = () => {
     : 0;
   const cooldownRemainingSeconds = Math.ceil(cooldownRemainingMs / 1000);
   const isAssistantCoolingDown = cooldownRemainingMs > 0;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    window.localStorage.setItem(AUTO_CONNECT_STORAGE_KEY, assistantAutoConnect ? 'true' : 'false');
+  }, [assistantAutoConnect]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    window.localStorage.setItem(ALLOWED_NODE_TYPES_STORAGE_KEY, JSON.stringify(allowedNodeTypes));
+  }, [allowedNodeTypes]);
+
+  useEffect(() => {
+    return () => {
+      if (aiHighlightTimeoutRef.current) {
+        window.clearTimeout(aiHighlightTimeoutRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!assistantCooldownUntil) {
@@ -385,6 +662,8 @@ export const CanvasWorkspace = () => {
     setAssistantCooldownUntil(null);
     setAssistantExpanded(false);
     setAssistantDockCollapsed(false);
+    setAiDraftNode(null);
+    setIsAiPlaybackActive(false);
     setPositionDrafts({});
     setPrompt('');
     setSearchQuery('');
@@ -397,6 +676,7 @@ export const CanvasWorkspace = () => {
     redoStackRef.current = [];
     historyIdByCanvasIdRef.current = {};
     canvasIdByHistoryIdRef.current = {};
+    aiPlaybackRunIdRef.current += 1;
   }, [workspaceId]);
 
   useEffect(() => {
@@ -941,10 +1221,6 @@ export const CanvasWorkspace = () => {
         return [];
       }
 
-      if ('x' in action && action.x !== undefined && action.y !== undefined) {
-        return [];
-      }
-
       return [index];
     });
 
@@ -952,23 +1228,184 @@ export const CanvasWorkspace = () => {
       return plannedPositions;
     }
 
-    const base = getSpawnPosition(0);
-    const columnCount = autoLayoutIndexes.length <= 2 ? autoLayoutIndexes.length : Math.min(3, autoLayoutIndexes.length);
-    const horizontalSpacing = 380;
-    const verticalSpacing = 260;
-    const totalWidth = Math.max(0, (columnCount - 1) * horizontalSpacing);
+    const windowWidth = typeof window === 'undefined' ? 1440 : window.innerWidth;
+    const windowHeight = typeof window === 'undefined' ? 900 : window.innerHeight;
+    const centerX = (windowWidth * 0.5 - viewport.x) / viewport.scale;
+    const startY = (windowHeight * 0.2 - viewport.y) / viewport.scale;
+    const horizontalGap = 40;
+    const verticalGap = 38;
+    const collisionGap = 28;
+    const maxRowWidth = Math.max(760, Math.min(1240, (windowWidth - 300) / viewport.scale));
+    const existingRects = nodes.map((node) => ({
+      height: node.height ?? 220,
+      width: node.width ?? 320,
+      x: node.x,
+      y: node.y,
+    }));
 
-    autoLayoutIndexes.forEach((actionIndex, layoutIndex) => {
-      const column = layoutIndex % columnCount;
-      const row = Math.floor(layoutIndex / columnCount);
+    const rows: Array<Array<{ actionIndex: number; height: number; width: number }>> = [];
+    let currentRow: Array<{ actionIndex: number; height: number; width: number }> = [];
+    let currentRowWidth = 0;
 
-      plannedPositions.set(actionIndex, {
-        x: base.x - totalWidth / 2 + column * horizontalSpacing,
-        y: base.y + row * verticalSpacing,
+    autoLayoutIndexes.forEach((actionIndex) => {
+      const size = estimateAgentActionSize(actions[actionIndex]);
+      const itemWidth = size.width;
+      const nextWidth = currentRow.length ? currentRowWidth + horizontalGap + itemWidth : itemWidth;
+
+      if (currentRow.length && nextWidth > maxRowWidth) {
+        rows.push(currentRow);
+        currentRow = [{ actionIndex, ...size }];
+        currentRowWidth = itemWidth;
+        return;
+      }
+
+      currentRow.push({ actionIndex, ...size });
+      currentRowWidth = nextWidth;
+    });
+
+    if (currentRow.length) {
+      rows.push(currentRow);
+    }
+
+    const plannedRects: Array<{ height: number; width: number; x: number; y: number }> = [];
+    let rowY = startY;
+
+    rows.forEach((row) => {
+      const rowWidth =
+        row.reduce((total, item) => total + item.width, 0) + horizontalGap * Math.max(0, row.length - 1);
+      const rowHeight = row.reduce((max, item) => Math.max(max, item.height), 0);
+      let cursorX = centerX - rowWidth / 2;
+
+      row.forEach((item) => {
+        const rect = {
+          height: item.height,
+          width: item.width,
+          x: cursorX,
+          y: rowY,
+        };
+
+        while ([...existingRects, ...plannedRects].some((entry) => rectanglesOverlap(rect, entry))) {
+          rect.y += rowHeight + collisionGap;
+        }
+
+        plannedRects.push({ ...rect });
+        plannedPositions.set(item.actionIndex, {
+          x: rect.x,
+          y: rect.y,
+        });
+
+        cursorX += item.width + horizontalGap;
       });
+
+      const lowestRowBottom = row.reduce((maxBottom, item) => {
+        const planned = plannedPositions.get(item.actionIndex);
+        if (!planned) {
+          return maxBottom;
+        }
+
+        return Math.max(maxBottom, planned.y + item.height);
+      }, rowY);
+
+      rowY = lowestRowBottom + verticalGap;
     });
 
     return plannedPositions;
+  };
+
+  const planPlaybackStepPositions = (steps: CanvasPlaybackStep[]) => {
+    const plannedPositions = new Map<number, { x: number; y: number }>();
+    if (!steps.length) {
+      return plannedPositions;
+    }
+
+    const windowWidth = typeof window === 'undefined' ? 1440 : window.innerWidth;
+    const windowHeight = typeof window === 'undefined' ? 900 : window.innerHeight;
+    const centerX = (windowWidth * 0.5 - viewport.x) / viewport.scale;
+    const topY = (windowHeight * 0.14 - viewport.y) / viewport.scale;
+    const existingRects = nodes.map((node) => ({
+      height: node.height ?? 220,
+      width: node.width ?? 320,
+      x: node.x,
+      y: node.y,
+    }));
+    const plannedRects: Array<{ height: number; width: number; x: number; y: number }> = [];
+    const sectionCounts = new Map<CanvasPlaybackSection, number>();
+
+    const sectionConfig = (section: CanvasPlaybackSection) => {
+      switch (section) {
+        case 'header':
+          return { columns: 1, offsetX: -280, offsetY: 0, rowHeight: 180, xGap: 0, yGap: 42 };
+        case 'overview':
+          return { columns: 1, offsetX: -560, offsetY: 230, rowHeight: 270, xGap: 0, yGap: 36 };
+        case 'features':
+          return { columns: 1, offsetX: -80, offsetY: 230, rowHeight: 270, xGap: 0, yGap: 36 };
+        case 'roadmap':
+          return { columns: 1, offsetX: 400, offsetY: 230, rowHeight: 270, xGap: 0, yGap: 36 };
+        case 'questions':
+          return { columns: 1, offsetX: -320, offsetY: 520, rowHeight: 250, xGap: 0, yGap: 36 };
+        case 'risks':
+          return { columns: 1, offsetX: 160, offsetY: 520, rowHeight: 250, xGap: 0, yGap: 36 };
+        case 'notes':
+          return { columns: 2, offsetX: -560, offsetY: 820, rowHeight: 282, xGap: 40, yGap: 34 };
+        case 'tasks':
+          return { columns: 2, offsetX: 80, offsetY: 820, rowHeight: 282, xGap: 36, yGap: 34 };
+        default:
+          return { columns: 2, offsetX: -240, offsetY: 1120, rowHeight: 250, xGap: 36, yGap: 34 };
+      }
+    };
+
+    steps.forEach((step, index) => {
+      const size = estimatePlaybackStepSize(step);
+      const config = sectionConfig(step.section);
+      const currentCount = sectionCounts.get(step.section) ?? 0;
+      const columnIndex = currentCount % config.columns;
+      const rowIndex = Math.floor(currentCount / config.columns);
+      const baseRect = {
+        height: size.height,
+        width: size.width,
+        x: centerX + config.offsetX + columnIndex * (size.width + config.xGap),
+        y: topY + config.offsetY + rowIndex * config.rowHeight,
+      };
+
+      while ([...existingRects, ...plannedRects].some((entry) => rectanglesOverlap(baseRect, entry))) {
+        baseRect.y += size.height + config.yGap;
+      }
+
+      plannedRects.push({ ...baseRect });
+      plannedPositions.set(index, {
+        x: baseRect.x,
+        y: baseRect.y,
+      });
+      sectionCounts.set(step.section, currentCount + 1);
+    });
+
+    return plannedPositions;
+  };
+
+  const focusCanvasDraftPosition = (
+    position: { x: number; y: number },
+    size: { height: number; width: number },
+  ) => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const targetScale = focusScaleForSize(size.width, size.height);
+    const nextViewport = {
+      scale: targetScale,
+      x: window.innerWidth * 0.5 - (position.x + size.width * 0.5) * targetScale,
+      y: window.innerHeight * 0.42 - (position.y + size.height * 0.45) * targetScale,
+    };
+
+    if (viewportAnimationTimeoutRef.current) {
+      window.clearTimeout(viewportAnimationTimeoutRef.current);
+    }
+
+    setAnimateViewport(true);
+    setViewport(nextViewport);
+    viewportAnimationTimeoutRef.current = window.setTimeout(() => {
+      setAnimateViewport(false);
+    }, VIEWPORT_TRANSITION_MS);
   };
 
   const focusNodes = (nodeIds: string[], preferredScale?: number) => {
@@ -2192,7 +2629,11 @@ export const CanvasWorkspace = () => {
     }
   };
 
-  const handleCreateConnection = async (sourceId: string, targetId: string) => {
+  const handleCreateConnection = async (
+    sourceId: string,
+    targetId: string,
+    options?: { silent?: boolean },
+  ) => {
     if (!workspaceId) {
       return;
     }
@@ -2204,7 +2645,9 @@ export const CanvasWorkspace = () => {
     );
 
     if (exists) {
-      toast.message(text.canvas.workspace.blocksAlreadyConnected);
+      if (!options?.silent) {
+        toast.message(text.canvas.workspace.blocksAlreadyConnected);
+      }
       return;
     }
 
@@ -2215,15 +2658,21 @@ export const CanvasWorkspace = () => {
         target_item_id: targetId,
         workspace_id: workspaceId,
       });
-      toast.success(text.canvas.workspace.connectionCreated);
+      if (!options?.silent) {
+        toast.success(text.canvas.workspace.connectionCreated);
+      }
     } catch (error) {
       if (isDuplicateConnectionError(error)) {
-        toast.message(text.canvas.workspace.blocksAlreadyConnected);
+        if (!options?.silent) {
+          toast.message(text.canvas.workspace.blocksAlreadyConnected);
+        }
         return;
       }
 
-      const message = error instanceof Error ? error.message : text.canvas.workspace.connectionCreateFailed;
-      toast.error(message);
+      if (!options?.silent) {
+        const message = error instanceof Error ? error.message : text.canvas.workspace.connectionCreateFailed;
+        toast.error(message);
+      }
     }
   };
 
@@ -2297,6 +2746,268 @@ export const CanvasWorkspace = () => {
     focusNodes([nodeId], 1.04);
   };
 
+  const sleep = (ms: number) =>
+    new Promise<void>((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+
+  const markAiTouchedNodes = (nodeIds: string[]) => {
+    const validNodeIds = [...new Set(nodeIds.filter((nodeId) => isUuid(nodeId) && nodesById.has(nodeId)))];
+    setAiTouchedNodeIds(validNodeIds);
+
+    if (aiHighlightTimeoutRef.current) {
+      window.clearTimeout(aiHighlightTimeoutRef.current);
+    }
+
+    aiHighlightTimeoutRef.current = window.setTimeout(() => {
+      setAiTouchedNodeIds([]);
+      aiHighlightTimeoutRef.current = null;
+    }, AI_HIGHLIGHT_CLEAR_DELAY_MS);
+  };
+
+  const cancelAiPlayback = () => {
+    aiPlaybackRunIdRef.current += 1;
+    setAiDraftNode(null);
+    setIsAiPlaybackActive(false);
+  };
+
+  const toggleAllowedNodeType = (nodeType: CanvasAllowedNodeType) => {
+    setAllowedNodeTypes((current) => {
+      if (current.includes(nodeType)) {
+        if (current.length === 1) {
+          toast.error(text.canvas.assistant.enableAtLeastOneType);
+          return current;
+        }
+
+        return current.filter((entry) => entry !== nodeType);
+      }
+
+      return [...current, nodeType];
+    });
+  };
+
+  const streamDraftValue = async ({
+    apply,
+    runId,
+    value,
+  }: {
+    apply: (partialValue: string) => void;
+    runId: number;
+    value: string;
+  }) => {
+    if (!value) {
+      apply('');
+      return aiPlaybackRunIdRef.current === runId;
+    }
+
+    let cursor = 0;
+    const stride = value.length > 480 ? 18 : value.length > 220 ? 10 : value.length > 120 ? 6 : 3;
+    const delay = value.length > 300 ? 14 : 20;
+
+    while (cursor < value.length) {
+      if (aiPlaybackRunIdRef.current !== runId) {
+        return false;
+      }
+
+      cursor = Math.min(cursor + stride, value.length);
+      apply(value.slice(0, cursor));
+      await sleep(delay);
+    }
+
+    return aiPlaybackRunIdRef.current === runId;
+  };
+
+  const persistPlaybackStep = async (
+    step: CanvasPlaybackStep,
+    index: number,
+    position: { x: number; y: number },
+    title: string,
+    content: string,
+  ) => {
+    switch (step.type) {
+      case 'note': {
+        const created = await createNote(
+          {
+            content,
+            folderId: step.folderId ?? undefined,
+            position,
+            title,
+          },
+          { startEditing: false },
+        );
+        return created.id;
+      }
+      case 'task': {
+        const created = await createTask(
+          {
+            description: content,
+            folderId: step.folderId ?? undefined,
+            position,
+            priority: step.priority,
+            title,
+          },
+          { startEditing: false },
+        );
+        return created.id;
+      }
+      case 'heading':
+      case 'text': {
+        const created = await createCanvasOnlyItem(
+          {
+            content,
+            height: estimatePlaybackStepSize(step, { content, title }).height,
+            meta: { variant: step.type === 'heading' ? 'h1' : 'body' },
+            position,
+            title,
+            type: 'text',
+            width: estimatePlaybackStepSize(step, { content, title }).width,
+          },
+          { startEditing: false },
+        );
+        return created.id;
+      }
+      default: {
+        return executeAgentAction(
+          {
+            content,
+            title,
+            type: 'create_text',
+            variant: 'body',
+            x: position.x,
+            y: position.y,
+          },
+          index,
+          position,
+        ).then((result) => result.createdNodeId);
+      }
+    }
+  };
+
+  const playPlaybackSteps = async (steps: CanvasPlaybackStep[]) => {
+    if (!steps.length) {
+      return {
+        completed: true,
+        entries: [] as Array<{
+          nodeId: string;
+          section: CanvasPlaybackSection;
+          type: CanvasPlaybackStep['type'];
+        }>,
+      };
+    }
+
+    const playbackRunId = aiPlaybackRunIdRef.current + 1;
+    aiPlaybackRunIdRef.current = playbackRunId;
+    setIsAiPlaybackActive(true);
+    setAiDraftNode(null);
+
+    const plannedPositions = planPlaybackStepPositions(steps);
+    const createdEntries: Array<{
+      nodeId: string;
+      section: CanvasPlaybackSection;
+      type: CanvasPlaybackStep['type'];
+    }> = [];
+
+    try {
+      for (const [index, step] of steps.entries()) {
+        if (aiPlaybackRunIdRef.current !== playbackRunId) {
+          break;
+        }
+
+        const position = plannedPositions.get(index) ?? getSpawnPosition(index);
+        const size = estimatePlaybackStepSize(step);
+
+        focusCanvasDraftPosition(position, size);
+        await sleep(Math.max(120, AI_STEP_DELAY_MS - 30));
+
+        let titleDraft = '';
+        let contentDraft = '';
+        const updateDraft = (nextTitle: string, nextContent: string) => {
+          setAiDraftNode(createDraftNodeFromPlaybackStep(step, position, {
+            content: nextContent,
+            title: nextTitle,
+          }));
+        };
+
+        updateDraft('', '');
+
+        const titleCompleted = await streamDraftValue({
+          apply: (partialValue) => {
+            titleDraft = partialValue;
+            updateDraft(titleDraft, contentDraft);
+          },
+          runId: playbackRunId,
+          value: step.title,
+        });
+        if (!titleCompleted) {
+          break;
+        }
+
+        const contentCompleted = await streamDraftValue({
+          apply: (partialValue) => {
+            contentDraft = partialValue;
+            updateDraft(titleDraft, contentDraft);
+          },
+          runId: playbackRunId,
+          value: step.content ?? '',
+        });
+        if (!contentCompleted) {
+          break;
+        }
+
+        const createdNodeId = await persistPlaybackStep(step, index, position, titleDraft, contentDraft);
+        setAiDraftNode(null);
+
+        if (createdNodeId) {
+          createdEntries.push({
+            nodeId: createdNodeId,
+            section: step.section,
+            type: step.type,
+          });
+          markAiTouchedNodes([createdNodeId]);
+          focusNodes([createdNodeId], 1.03);
+        }
+
+        await sleep(AI_STEP_DELAY_MS);
+      }
+    } finally {
+      if (aiPlaybackRunIdRef.current === playbackRunId) {
+        setAiDraftNode(null);
+        setIsAiPlaybackActive(false);
+      }
+    }
+
+    return {
+      completed: aiPlaybackRunIdRef.current === playbackRunId,
+      entries: createdEntries,
+    };
+  };
+
+  const autoConnectPlaybackEntries = async (
+    entries: Array<{ nodeId: string; section: CanvasPlaybackSection; type: CanvasPlaybackStep['type'] }>,
+  ) => {
+    const sectionsToConnect = [...new Set(entries.map((entry) => entry.section))].filter(
+      isAutoConnectPlaybackSection,
+    );
+
+    for (const section of sectionsToConnect) {
+      const sectionIds = entries
+        .filter((entry) => entry.section === section)
+        .map((entry) => entry.nodeId);
+
+      if (sectionIds.length < 2) {
+        continue;
+      }
+
+      for (let index = 0; index < sectionIds.length - 1; index += 1) {
+        const sourceId = sectionIds[index];
+        const targetId = sectionIds[index + 1];
+        markAiTouchedNodes([sourceId, targetId]);
+        await handleCreateConnection(sourceId, targetId, { silent: true });
+        await sleep(Math.max(120, AI_STEP_DELAY_MS - 40));
+      }
+    }
+  };
+
   const handleCreateWorkspace = async () => {
     try {
       const created = await workspaceMutations.createWorkspace.mutateAsync({
@@ -2337,6 +3048,39 @@ export const CanvasWorkspace = () => {
       toast.success(text.canvas.workspace.canvasTabRenamed);
     } catch (error) {
       const message = error instanceof Error ? error.message : text.canvas.workspace.canvasTabRenameFailed;
+      toast.error(message);
+    }
+  };
+
+  const handleDeleteWorkspace = async (workspaceIdToDelete: string) => {
+    const workspace = workspaceList.find((entry) => entry.id === workspaceIdToDelete);
+    if (!workspace) {
+      return;
+    }
+
+    const confirmed = window.confirm(text.canvas.workspace.workspaceDeleteConfirm(workspace.title));
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      const fallbackWorkspace = await workspaceMutations.deleteWorkspace.mutateAsync(workspaceIdToDelete);
+
+      setContextMenu(null);
+      setEditingNodeId(null);
+      setSelectedCollectionId(null);
+      setSelectedNodeId(null);
+      setSelectedNodeIds([]);
+      setActiveThreadId(null);
+
+      if (workspaceId === workspaceIdToDelete) {
+        setActiveWorkspaceId(fallbackWorkspace.id);
+      }
+
+      toast.success(text.canvas.workspace.workspaceDeleted(workspace.title));
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : text.canvas.workspace.workspaceDeleteFailed;
       toast.error(message);
     }
   };
@@ -2535,7 +3279,11 @@ export const CanvasWorkspace = () => {
     index: number,
     plannedPosition?: { x: number; y: number },
   ) => {
-    const fallbackPosition = plannedPosition ?? getSpawnPosition(index);
+    const explicitPosition =
+      'x' in action && action.x !== undefined && action.y !== undefined
+        ? { x: action.x, y: action.y }
+        : undefined;
+    const fallbackPosition = plannedPosition ?? explicitPosition ?? getSpawnPosition(index);
 
     switch (action.type) {
       case 'create_folder': {
@@ -2546,7 +3294,7 @@ export const CanvasWorkspace = () => {
         const created = await createNote({
           content: action.content ?? '',
           folderId: action.folderId ?? undefined,
-          position: action.x !== undefined && action.y !== undefined ? { x: action.x, y: action.y } : fallbackPosition,
+          position: fallbackPosition,
           title: action.title,
         });
         return { createdNodeId: created.id, createdCollectionId: null };
@@ -2555,7 +3303,7 @@ export const CanvasWorkspace = () => {
         const created = await createTask({
           description: action.description ?? '',
           folderId: action.folderId ?? undefined,
-          position: action.x !== undefined && action.y !== undefined ? { x: action.x, y: action.y } : fallbackPosition,
+          position: fallbackPosition,
           priority: action.priority,
           title: action.title,
         });
@@ -2565,7 +3313,7 @@ export const CanvasWorkspace = () => {
         const created = await createCanvasOnlyItem({
           content: action.content ?? '',
           height: 220,
-          position: action.x !== undefined && action.y !== undefined ? { x: action.x, y: action.y } : fallbackPosition,
+          position: fallbackPosition,
           title: action.title,
           type: 'ai_result',
           width: 340,
@@ -2576,7 +3324,7 @@ export const CanvasWorkspace = () => {
         const created = await createCanvasOnlyItem({
           content: action.content ?? '',
           height: 260,
-          position: action.x !== undefined && action.y !== undefined ? { x: action.x, y: action.y } : fallbackPosition,
+          position: fallbackPosition,
           title: action.title,
           type: 'board',
           width: 360,
@@ -2590,7 +3338,7 @@ export const CanvasWorkspace = () => {
           meta: {
             variant: action.variant ?? 'body',
           },
-          position: action.x !== undefined && action.y !== undefined ? { x: action.x, y: action.y } : fallbackPosition,
+          position: fallbackPosition,
           title: action.title,
           type: 'text',
           width: action.variant === 'h1' ? 560 : 420,
@@ -2629,6 +3377,11 @@ export const CanvasWorkspace = () => {
       return;
     }
 
+    if (!allowedNodeTypes.length) {
+      toast.error(text.canvas.assistant.enableAtLeastOneType);
+      return;
+    }
+
     if (isAssistantCoolingDown) {
       toast.error(text.canvas.workspace.freeTierCooldown(cooldownRemainingSeconds));
       return;
@@ -2651,6 +3404,7 @@ export const CanvasWorkspace = () => {
       ];
 
       const response = await runCanvasAgent({
+        allowedNodeTypes,
         messages: currentMessages,
         nodes,
         pinnedContextIds: chatPins.map((pin) => pin.entity_id),
@@ -2663,19 +3417,53 @@ export const CanvasWorkspace = () => {
       didReceiveAssistantResponse = true;
       setPrompt('');
 
-      const createdNodeIds: string[] = [];
+      const playbackSteps =
+        response.playbackSteps && response.playbackSteps.length
+          ? response.playbackSteps
+              .filter((step) => isPlaybackStepAllowed(step, allowedNodeTypes))
+          : response.actions
+              .map(actionToPlaybackStep)
+              .filter((step): step is CanvasPlaybackStep => Boolean(step))
+              .filter((step) => isPlaybackStepAllowed(step, allowedNodeTypes));
+      const fallbackActions =
+        response.playbackSteps && response.playbackSteps.length
+          ? response.actions.filter((action) => !isAutoLayoutCanvasAction(action))
+          : response.actions.filter(
+              (action) => actionToPlaybackStep(action) === null && isCanvasActionAllowed(action, allowedNodeTypes),
+            );
       const toolNames = new Set((response.executedTools ?? []).map((tool) => tool.name));
 
-      const plannedAgentPositions = planAgentActionPositions(response.actions);
+      const playbackResult = await playPlaybackSteps(playbackSteps);
+      const createdPlaybackEntries = playbackResult.entries;
+      const createdNodeIds = createdPlaybackEntries.map((entry) => entry.nodeId);
 
-      for (const [index, action] of response.actions.entries()) {
-        const result = await executeAgentAction(action, index, plannedAgentPositions.get(index));
+      const plannedAgentPositions = planAgentActionPositions(fallbackActions);
+
+      for (const [index, action] of fallbackActions.entries()) {
+        const plannedPosition = plannedAgentPositions.get(index);
+        if (plannedPosition && isAutoLayoutCanvasAction(action)) {
+          focusCanvasDraftPosition(plannedPosition, estimateAgentActionSize(action));
+          await sleep(Math.max(120, AI_STEP_DELAY_MS - 40));
+        }
+
+        const result = await executeAgentAction(action, index, plannedPosition);
         if (result.createdNodeId) {
           createdNodeIds.push(result.createdNodeId);
+          setSelectedNodeId(result.createdNodeId);
+          setSelectedNodeIds([result.createdNodeId]);
+          setSelectedCollectionId(null);
+          setEditingNodeId(null);
+          markAiTouchedNodes([result.createdNodeId]);
+          focusNodes([result.createdNodeId], 1.03);
+          await sleep(AI_STEP_DELAY_MS);
         }
       }
 
-      if (createdNodeIds.length && !response.actions.some((action) => action.type === 'focus_nodes')) {
+      if (assistantAutoConnect && playbackResult.completed && createdPlaybackEntries.length > 1) {
+        await autoConnectPlaybackEntries(createdPlaybackEntries);
+      }
+
+      if (createdNodeIds.length && !fallbackActions.some((action) => action.type === 'focus_nodes')) {
         focusNodes(createdNodeIds);
       }
 
@@ -2882,6 +3670,20 @@ export const CanvasWorkspace = () => {
       ];
     }
 
+    if (contextMenu.kind === 'workspace') {
+      return [
+        {
+          description: text.canvas.workspace.deleteWorkspaceDescription,
+          icon: Trash2,
+          label: text.canvas.workspace.deleteWorkspace,
+          onSelect: () => {
+            void handleDeleteWorkspace(contextMenu.workspaceId);
+          },
+          tone: 'danger',
+        },
+      ];
+    }
+
     return [
       {
         description: text.canvas.workspace.newNoteDescription,
@@ -2960,9 +3762,11 @@ export const CanvasWorkspace = () => {
       onPointerDown={() => setContextMenu(null)}
     >
       <CanvasBoard
+        aiTouchedNodeIds={aiTouchedNodeIds}
         animateViewport={animateViewport}
         connectionDraftStartId={connectionDraftStartId}
         connections={connections}
+        draftNode={aiDraftNode}
         editingNodeId={editingNodeId}
         mentionableNodes={mentionableNodes}
         nodes={nodes}
@@ -3091,6 +3895,14 @@ export const CanvasWorkspace = () => {
         onOpenSettings={() => {
           navigate('/settings');
         }}
+        onWorkspaceContextMenu={(workspaceIdToOpen, position) => {
+          setContextMenu({
+            clientX: position.x,
+            clientY: position.y,
+            kind: 'workspace',
+            workspaceId: workspaceIdToOpen,
+          });
+        }}
         onRenameCollection={(collectionId, nextTitle) => {
           void handleRenameCollection(collectionId, nextTitle);
         }}
@@ -3130,15 +3942,20 @@ export const CanvasWorkspace = () => {
 
       <CanvasAssistantPanel
         activeThreadId={activeThreadId}
+        allowedNodeTypes={allowedNodeTypes}
+        autoConnectEnabled={assistantAutoConnect}
         cooldownRemainingSeconds={cooldownRemainingSeconds}
         isDockCollapsed={assistantDockCollapsed}
         isExpanded={assistantExpanded}
         isCoolingDown={isAssistantCoolingDown}
+        isPlaybackActive={isAiPlaybackActive}
         isReady={assistantRuntime.isConfigured}
         isRunning={isRunning}
         messages={chatMessages}
+        onCancelPlayback={cancelAiPlayback}
         prompt={prompt}
         threads={chatThreads}
+        onToggleAllowedNodeType={toggleAllowedNodeType}
         onCreateThread={() => {
           void handleCreateThread().catch((error) => {
             const message = error instanceof Error ? error.message : 'The chat thread could not be created.';
@@ -3154,6 +3971,9 @@ export const CanvasWorkspace = () => {
         }}
         onSelectThread={setActiveThreadId}
         onSubmit={() => void handlePromptSubmit()}
+        onToggleAutoConnect={() => {
+          setAssistantAutoConnect((current) => !current);
+        }}
         onToggleDock={() => {
           setAssistantDockCollapsed((current) => !current);
         }}
