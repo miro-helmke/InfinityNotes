@@ -623,16 +623,17 @@ export const CanvasWorkspace = () => {
   }, [assistantCooldownUntil, cooldownNow]);
 
   useEffect(() => {
-    if (!user) {
-      return;
-    }
-
     if (
       requestedWorkspaceId &&
       workspaceList.some((workspace) => workspace.id === requestedWorkspaceId) &&
       activeWorkspaceId !== requestedWorkspaceId
     ) {
       setActiveWorkspaceId(requestedWorkspaceId);
+    }
+  }, [activeWorkspaceId, requestedWorkspaceId, workspaceList]);
+
+  useEffect(() => {
+    if (!user) {
       return;
     }
 
@@ -654,7 +655,7 @@ export const CanvasWorkspace = () => {
     if (workspaceList[0]?.id) {
       setActiveWorkspaceId(workspaceList[0].id);
     }
-  }, [activeWorkspaceId, requestedWorkspaceId, user, workspaceList, workspaceQuery.data]);
+  }, [activeWorkspaceId, user, workspaceList, workspaceQuery.data]);
 
   useEffect(() => {
     if (!user || !activeWorkspaceId) {
