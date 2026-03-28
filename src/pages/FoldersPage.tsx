@@ -72,7 +72,7 @@ export const FoldersPage = () => {
     color: folder.color,
     noteCount: counts.noteCounts.get(folder.id) ?? 0,
     taskCount: counts.taskCounts.get(folder.id) ?? 0,
-    isDefault: ['Allgemein', 'Schule / Studium', 'Privat'].includes(folder.title),
+    isDefault: ['General', 'School / Study', 'Personal', 'Allgemein', 'Schule / Studium', 'Privat'].includes(folder.title),
     parentId: folder.parent_id,
   }));
 

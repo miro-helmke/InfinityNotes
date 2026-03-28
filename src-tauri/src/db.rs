@@ -20,9 +20,9 @@ const LOCAL_EMAIL: &str = "local@studyflow.app";
 const DEFAULT_WORKSPACE_TITLE: &str = "Research Canvas";
 const GENERAL_THREAD_TITLE: &str = "General";
 const DEFAULT_FOLDER_SPECS: [(&str, &str); 3] = [
-    ("Allgemein", "#64748b"),
-    ("Schule / Studium", "#2563eb"),
-    ("Privat", "#7c3aed"),
+    ("General", "#64748b"),
+    ("School / Study", "#2563eb"),
+    ("Personal", "#7c3aed"),
 ];
 
 type AppResult<T> = Result<T, String>;
@@ -1243,10 +1243,47 @@ fn seed_default_folders(connection: &Connection, owner_id: &str, project_id: &st
     Ok(())
 }
 
+fn normalize_default_folders(connection: &Connection, owner_id: &str, project_id: &str) -> AppResult<()> {
+    let legacy_title_pairs = [
+        ("Allgemein", "General"),
+        ("Schule / Studium", "School / Study"),
+        ("Privat", "Personal"),
+    ];
+
+    for (legacy_title, english_title) in legacy_title_pairs {
+        let existing_english_folder_id: Option<String> = connection
+            .query_row(
+                "SELECT id FROM folders
+                 WHERE owner_id = ?1 AND project_id = ?2 AND title = ?3
+                 LIMIT 1",
+                params![owner_id, project_id, english_title],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|error| error.to_string())?;
+
+        if existing_english_folder_id.is_some() {
+            continue;
+        }
+
+        connection
+            .execute(
+                "UPDATE folders
+                 SET title = ?4, updated_at = ?5
+                 WHERE owner_id = ?1 AND project_id = ?2 AND title = ?3",
+                params![owner_id, project_id, legacy_title, english_title, now_iso()],
+            )
+            .map_err(|error| error.to_string())?;
+    }
+
+    Ok(())
+}
+
 fn ensure_bootstrap(connection: &Connection) -> AppResult<BootstrapSessionResponse> {
     let active_profile_id = get_active_profile_id(connection)?;
     let default_workspace = ensure_default_workspace(connection, &active_profile_id)?;
     seed_default_folders(connection, &active_profile_id, &default_workspace.id)?;
+    normalize_default_folders(connection, &active_profile_id, &default_workspace.id)?;
 
     let profile = get_profile(connection, &active_profile_id)?
         .ok_or_else(|| "Lokales Profil konnte nicht geladen werden.".to_string())?;
