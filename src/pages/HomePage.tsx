@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import studyflowLogo from '@/assets/logo-trasnparent.png';
 import { useWorkspacesQuery, useWorkspaceMutations } from '@/hooks/use-canvas';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -88,7 +89,11 @@ export const HomePage = () => {
           <div className="relative flex h-24 w-24 items-center justify-center rounded-[30px] border border-white/10 bg-white/[0.04] shadow-[0_24px_80px_-36px_rgba(var(--color-accent),0.6)] backdrop-blur-2xl">
             <div className="absolute inset-0 rounded-[30px] border border-[color:var(--sf-border)]" />
             <div className="absolute inset-[-24px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.22),transparent_68%)] blur-2xl" />
-            <span className="relative text-2xl font-semibold tracking-[0.18em] text-foreground">SF</span>
+            <img
+              src={studyflowLogo}
+              alt="StudyFlow"
+              className="relative h-14 w-14 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.28)]"
+            />
           </div>
           <div className="text-center">
             <div className="text-[13px] uppercase tracking-[0.38em] text-muted">StudyFlow</div>
@@ -109,7 +114,11 @@ export const HomePage = () => {
                 <div className="relative flex h-14 w-14 items-center justify-center rounded-[18px] border border-white/[0.1] bg-white/[0.04] shadow-[0_18px_46px_-26px_rgba(var(--color-accent),0.48)] backdrop-blur-2xl">
                   <div className="absolute inset-0 rounded-[18px] border border-[color:var(--sf-border)]" />
                   <div className="absolute inset-[-16px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.18),transparent_70%)] blur-xl" />
-                  <span className="relative text-[17px] font-semibold tracking-[0.16em] text-foreground">SF</span>
+                  <img
+                    src={studyflowLogo}
+                    alt="StudyFlow"
+                    className="relative h-9 w-9 object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.26)]"
+                  />
                 </div>
                 <div>
                   <div className="text-[12px] font-medium uppercase tracking-[0.32em] text-muted">StudyFlow</div>
