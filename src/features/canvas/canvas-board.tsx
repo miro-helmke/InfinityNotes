@@ -171,6 +171,26 @@ export const CanvasBoard = ({
     };
   };
 
+  const getNodeIdAtCanvasPoint = (canvasX: number, canvasY: number, excludeNodeId?: string) => {
+    for (let index = nodes.length - 1; index >= 0; index -= 1) {
+      const node = nodes[index];
+      if (!node || node.id === excludeNodeId) {
+        continue;
+      }
+
+      const nodeWidth = node.width ?? 320;
+      const nodeHeight = node.height ?? 220;
+      const withinX = canvasX >= node.x && canvasX <= node.x + nodeWidth;
+      const withinY = canvasY >= node.y && canvasY <= node.y + nodeHeight;
+
+      if (withinX && withinY) {
+        return node.id;
+      }
+    }
+
+    return null;
+  };
+
   const finalizeSelection = () => {
     if (!selectionRect) {
       onSelectNodes([]);
@@ -270,16 +290,17 @@ export const CanvasBoard = ({
           if (!point) {
             return;
           }
-
-          const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-canvas-node-id]');
-          const hoveredNodeId = target?.dataset.canvasNodeId ?? null;
+          const hoveredNodeId = getNodeIdAtCanvasPoint(
+            point.canvasX,
+            point.canvasY,
+            connectionPreview.sourceId,
+          );
 
           setConnectionPreview((current) =>
             current
               ? {
                   ...current,
-                  targetNodeId:
-                    hoveredNodeId && hoveredNodeId !== current.sourceId ? hoveredNodeId : null,
+                  targetNodeId: hoveredNodeId,
                   x: point.canvasX,
                   y: point.canvasY,
                 }
@@ -354,14 +375,15 @@ export const CanvasBoard = ({
       }}
       onPointerUp={(event) => {
         if (connectionPreview) {
-          const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-canvas-node-id]');
-          const hoveredNodeId = target?.dataset.canvasNodeId ?? null;
-          const targetNodeId =
-            connectionPreview.targetNodeId ??
-            (hoveredNodeId && hoveredNodeId !== connectionPreview.sourceId ? hoveredNodeId : null);
+          const point = getCanvasPointFromClient(event.clientX, event.clientY);
+          const targetNodeId = point
+            ? getNodeIdAtCanvasPoint(point.canvasX, point.canvasY, connectionPreview.sourceId)
+            : connectionPreview.targetNodeId;
 
           if (targetNodeId) {
             onSelectNode(targetNodeId);
+          } else {
+            onStartConnect(connectionPreview.sourceId);
           }
 
           if (event.currentTarget.hasPointerCapture(connectionPreview.pointerId)) {
@@ -391,6 +413,7 @@ export const CanvasBoard = ({
       }}
       onPointerCancel={(event) => {
         if (connectionPreview) {
+          onStartConnect(connectionPreview.sourceId);
           if (event.currentTarget.hasPointerCapture(connectionPreview.pointerId)) {
             event.currentTarget.releasePointerCapture(connectionPreview.pointerId);
           }
