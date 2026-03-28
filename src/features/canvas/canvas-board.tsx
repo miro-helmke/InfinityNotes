@@ -63,6 +63,14 @@ type DragState =
       startLocalY: number;
     };
 
+type ConnectionPreviewState = {
+  pointerId: number;
+  sourceId: string;
+  targetNodeId: string | null;
+  x: number;
+  y: number;
+};
+
 const clampScale = (scale: number) => Math.min(1.8, Math.max(0.25, scale));
 
 export const CanvasBoard = ({
@@ -89,6 +97,7 @@ export const CanvasBoard = ({
   viewport,
 }: CanvasBoardProps) => {
   const boardRef = useRef<HTMLDivElement>(null);
+  const [connectionPreview, setConnectionPreview] = useState<ConnectionPreviewState | null>(null);
   const [hoveredConnectionId, setHoveredConnectionId] = useState<string | null>(null);
   const [selectionRect, setSelectionRect] = useState<null | { x: number; y: number; width: number; height: number }>(null);
   const dragStateRef = useRef<DragState | null>(null);
@@ -124,6 +133,43 @@ export const CanvasBoard = ({
       })
       .filter((entry): entry is { id: string; path: string } => Boolean(entry));
   }, [connections, nodeLookup]);
+
+  const previewPath = useMemo(() => {
+    if (!connectionPreview) {
+      return null;
+    }
+
+    const source = nodeLookup.get(connectionPreview.sourceId);
+    if (!source) {
+      return null;
+    }
+
+    const sourceWidth = source.width ?? 300;
+    const sourceHeight = source.height ?? 220;
+    const startX = source.x + sourceWidth;
+    const startY = source.y + sourceHeight / 2;
+    const target = connectionPreview.targetNodeId ? nodeLookup.get(connectionPreview.targetNodeId) : null;
+    const endX = target ? target.x : connectionPreview.x;
+    const endY = target ? target.y + (target.height ?? 220) / 2 : connectionPreview.y;
+    const control = Math.max(90, Math.abs(endX - startX) * 0.35);
+
+    return `M ${startX} ${startY} C ${startX + control} ${startY}, ${endX - control} ${endY}, ${endX} ${endY}`;
+  }, [connectionPreview, nodeLookup]);
+
+  const getCanvasPointFromClient = (clientX: number, clientY: number) => {
+    const rect = boardRef.current?.getBoundingClientRect();
+    if (!rect) {
+      return null;
+    }
+
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+
+    return {
+      canvasX: (localX - viewport.x) / viewport.scale,
+      canvasY: (localY - viewport.y) / viewport.scale,
+    };
+  };
 
   const finalizeSelection = () => {
     if (!selectionRect) {
@@ -219,6 +265,29 @@ export const CanvasBoard = ({
         onSelectNode(null);
       }}
       onPointerMove={(event) => {
+        if (connectionPreview) {
+          const point = getCanvasPointFromClient(event.clientX, event.clientY);
+          if (!point) {
+            return;
+          }
+
+          const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-canvas-node-id]');
+          const hoveredNodeId = target?.dataset.canvasNodeId ?? null;
+
+          setConnectionPreview((current) =>
+            current
+              ? {
+                  ...current,
+                  targetNodeId:
+                    hoveredNodeId && hoveredNodeId !== current.sourceId ? hoveredNodeId : null,
+                  x: point.canvasX,
+                  y: point.canvasY,
+                }
+              : current,
+          );
+          return;
+        }
+
         const state = dragStateRef.current;
         if (!state) {
           return;
@@ -284,6 +353,25 @@ export const CanvasBoard = ({
         };
       }}
       onPointerUp={(event) => {
+        if (connectionPreview) {
+          const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-canvas-node-id]');
+          const hoveredNodeId = target?.dataset.canvasNodeId ?? null;
+          const targetNodeId =
+            connectionPreview.targetNodeId ??
+            (hoveredNodeId && hoveredNodeId !== connectionPreview.sourceId ? hoveredNodeId : null);
+
+          if (targetNodeId) {
+            onSelectNode(targetNodeId);
+          }
+
+          if (event.currentTarget.hasPointerCapture(connectionPreview.pointerId)) {
+            event.currentTarget.releasePointerCapture(connectionPreview.pointerId);
+          }
+
+          setConnectionPreview(null);
+          return;
+        }
+
         if (dragStateRef.current?.mode === 'node' && dragStateRef.current.active) {
           onCommitNode(dragStateRef.current.nodeIds);
         }
@@ -302,6 +390,14 @@ export const CanvasBoard = ({
         }
       }}
       onPointerCancel={(event) => {
+        if (connectionPreview) {
+          if (event.currentTarget.hasPointerCapture(connectionPreview.pointerId)) {
+            event.currentTarget.releasePointerCapture(connectionPreview.pointerId);
+          }
+          setConnectionPreview(null);
+          return;
+        }
+
         if (dragStateRef.current?.mode === 'node') {
           onCommitNode(dragStateRef.current.nodeIds);
         }
@@ -414,11 +510,24 @@ export const CanvasBoard = ({
               </g>
             );
           })}
+          {previewPath ? (
+            <path
+              d={previewPath}
+              fill="none"
+              markerEnd="url(#canvas-connection-arrow)"
+              pointerEvents="none"
+              stroke="rgba(125, 211, 252, 0.95)"
+              strokeDasharray="7 7"
+              strokeWidth="2.5"
+            />
+          ) : null}
         </svg>
 
         {nodes.map((node) => (
           <CanvasItemRenderer
+            connectingModeActive={connectionDraftStartId !== null}
             connectingFrom={connectionDraftStartId === node.id}
+            connectionTarget={connectionPreview?.targetNodeId === node.id}
             editing={editingNodeId === node.id}
             key={node.id}
             mentionableNodes={mentionableNodes}
@@ -433,9 +542,35 @@ export const CanvasBoard = ({
             }}
             onNavigateToMention={onNavigateToMention}
             onSelect={() => onSelectNode(node.id)}
+            onStartConnectionPreview={(event) => {
+              const point = getCanvasPointFromClient(event.clientX, event.clientY);
+              if (!point) {
+                return;
+              }
+
+              try {
+                boardRef.current?.setPointerCapture(event.pointerId);
+              } catch {
+                // Pointer capture is best-effort here.
+              }
+
+              onStartConnect(node.id);
+              setConnectionPreview({
+                pointerId: event.pointerId,
+                sourceId: node.id,
+                targetNodeId: null,
+                x: point.canvasX,
+                y: point.canvasY,
+              });
+            }}
             onStartEdit={() => onStartEdit(node.id)}
             onStartConnect={() => onStartConnect(node.id)}
             onPointerDown={(event) => {
+              if (connectionDraftStartId) {
+                event.stopPropagation();
+                return;
+              }
+
               const draggedNodeIds =
                 selectedNodeIdSet.has(node.id) && selectedNodeIds.length > 1
                   ? selectedNodeIds

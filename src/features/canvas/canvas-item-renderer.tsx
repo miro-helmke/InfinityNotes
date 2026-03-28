@@ -27,7 +27,9 @@ import {
 import type { CanvasMentionableNode, CanvasNodeSnapshot } from './types';
 
 interface CanvasItemRendererProps {
+  connectingModeActive: boolean;
   connectingFrom: boolean;
+  connectionTarget: boolean;
   editing: boolean;
   mentionableNodes: CanvasMentionableNode[];
   node: CanvasNodeSnapshot;
@@ -36,6 +38,7 @@ interface CanvasItemRendererProps {
   onNavigateToMention: (nodeId: string) => void;
   onPointerDown: (event: PointerEvent<HTMLElement>) => void;
   onSelect: () => void;
+  onStartConnectionPreview: (event: PointerEvent<HTMLButtonElement>) => void;
   onStartEdit: () => void;
   onStartConnect: () => void;
   selected: boolean;
@@ -128,7 +131,9 @@ const colorWithAlpha = (value: string, alpha: number) => {
 };
 
 export const CanvasItemRenderer = ({
+  connectingModeActive,
   connectingFrom,
+  connectionTarget,
   editing,
   mentionableNodes,
   node,
@@ -137,6 +142,7 @@ export const CanvasItemRenderer = ({
   onNavigateToMention,
   onPointerDown,
   onSelect,
+  onStartConnectionPreview,
   onStartEdit,
   onStartConnect,
   selected,
@@ -528,6 +534,59 @@ export const CanvasItemRenderer = ({
     } as const;
   }, [collectionAccentColor, selected]);
 
+  const showConnectionHandles = !editing && node.kind !== 'folder' && (selected || connectingFrom || connectingModeActive);
+
+  const renderConnectionHandles = () => {
+    if (!showConnectionHandles) {
+      return null;
+    }
+
+    return (
+      <>
+        <button
+          type="button"
+          aria-label="Select this block as a connection target"
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect();
+          }}
+          onPointerDown={handleConnectPointerDown}
+          className={cn(
+            'absolute left-0 top-1/2 z-20 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border transition',
+            connectionTarget
+              ? 'border-sky-300/90 bg-sky-400/18 shadow-[0_0_0_4px_rgba(56,189,248,0.16)]'
+              : connectingModeActive
+              ? 'border-sky-300/70 bg-[#0f1720] shadow-[0_0_0_3px_rgba(56,189,248,0.12)]'
+              : 'border-white/18 bg-[#11161d] opacity-0 shadow-[0_0_0_3px_rgba(255,255,255,0.04)] group-hover:opacity-100',
+          )}
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-sky-200/90" />
+        </button>
+        <button
+          type="button"
+          aria-label={connectingFrom ? 'Cancel connection' : 'Start connection'}
+          onPointerDown={(event) => {
+            handleConnectPointerDown(event);
+            onStartConnectionPreview(event);
+          }}
+          className={cn(
+            'absolute right-0 top-1/2 z-20 flex h-4 w-4 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border transition',
+            connectingFrom
+              ? 'border-sky-300/80 bg-sky-400/20 shadow-[0_0_0_4px_rgba(56,189,248,0.16)]'
+              : 'border-white/18 bg-[#11161d] shadow-[0_0_0_3px_rgba(255,255,255,0.04)]',
+          )}
+        >
+          <span
+            className={cn(
+              'h-1.5 w-1.5 rounded-full',
+              connectingFrom ? 'bg-sky-100' : 'bg-white/80',
+            )}
+          />
+        </button>
+      </>
+    );
+  };
+
   if (isTextBlock) {
     const DragIcon = isHeading ? Heading1 : Icon;
 
@@ -538,7 +597,7 @@ export const CanvasItemRenderer = ({
         tabIndex={0}
         data-canvas-node-id={node.id}
         className={cn(
-          'absolute rounded-[20px] border text-left transition duration-200',
+          'group absolute rounded-[20px] border text-left transition duration-200',
           isEditable ? 'select-text' : 'select-none',
           connectingFrom
             ? 'border-sky-400/[0.45] bg-sky-400/[0.07] shadow-[0_24px_70px_-40px_rgba(56,189,248,0.55)]'
@@ -558,6 +617,7 @@ export const CanvasItemRenderer = ({
         onDragStart={(event) => event.preventDefault()}
         onPointerDown={handleDragPointerDown}
       >
+        {renderConnectionHandles()}
         <div className="flex items-start justify-between gap-3 px-4 pt-4">
           <div
             className="inline-flex cursor-grab items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] uppercase tracking-[0.18em] text-muted active:cursor-grabbing"
@@ -684,7 +744,7 @@ export const CanvasItemRenderer = ({
       tabIndex={0}
       data-canvas-node-id={node.id}
       className={cn(
-        'absolute rounded-[26px] border p-4 text-left text-foreground shadow-[0_30px_90px_-52px_rgba(0,0,0,0.92)] transition duration-200',
+        'group absolute rounded-[26px] border p-4 text-left text-foreground shadow-[0_30px_90px_-52px_rgba(0,0,0,0.92)] transition duration-200',
         isEditable ? 'select-text' : 'select-none',
         meta.surfaceClass,
         connectingFrom
@@ -710,6 +770,7 @@ export const CanvasItemRenderer = ({
       onDragStart={(event) => event.preventDefault()}
       onPointerDown={handleDragPointerDown}
     >
+      {renderConnectionHandles()}
       <div
         className="flex cursor-grab items-center justify-between gap-3 rounded-[18px] px-1 py-1 active:cursor-grabbing"
         onPointerDown={handleDragPointerDown}
