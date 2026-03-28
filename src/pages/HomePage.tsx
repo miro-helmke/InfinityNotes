@@ -100,13 +100,13 @@ export const HomePage = () => {
         }`}
       >
         <div className="flex flex-col items-center gap-5">
-          <div className="relative flex h-24 w-24 items-center justify-center rounded-[30px] border border-white/10 bg-white/[0.04] shadow-[0_24px_80px_-36px_rgba(var(--color-accent),0.6)] backdrop-blur-2xl">
+          <div className="relative flex h-[6.5rem] w-[6.5rem] items-center justify-center rounded-[30px] border border-white/10 bg-white/[0.04] shadow-[0_24px_80px_-36px_rgba(var(--color-accent),0.6)] backdrop-blur-2xl">
             <div className="absolute inset-0 rounded-[30px] border border-[color:var(--sf-border)]" />
             <div className="absolute inset-[-24px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.22),transparent_68%)] blur-2xl" />
             <img
               src={studyflowLogo}
               alt="StudyFlow"
-              className="relative h-14 w-14 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.28)]"
+              className="relative h-16 w-16 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.28)]"
             />
           </div>
           <div className="text-center">
@@ -125,13 +125,13 @@ export const HomePage = () => {
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)] lg:items-center">
             <div className="min-w-0">
               <div className="mb-3 flex items-center gap-3">
-                <div className="relative flex h-12 w-12 items-center justify-center rounded-[16px] border border-white/[0.1] bg-white/[0.04] shadow-[0_18px_46px_-26px_rgba(var(--color-accent),0.48)] backdrop-blur-2xl">
+                <div className="relative flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-[16px] border border-white/[0.1] bg-white/[0.04] shadow-[0_18px_46px_-26px_rgba(var(--color-accent),0.48)] backdrop-blur-2xl">
                   <div className="absolute inset-0 rounded-[16px] border border-[color:var(--sf-border)]" />
                   <div className="absolute inset-[-14px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.18),transparent_70%)] blur-xl" />
                   <img
                     src={studyflowLogo}
                     alt="StudyFlow"
-                    className="relative h-8 w-8 object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.26)]"
+                    className="relative h-10 w-10 object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.26)]"
                   />
                 </div>
                 <div>
