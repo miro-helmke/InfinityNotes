@@ -38,7 +38,12 @@ interface CanvasItemRendererProps {
   node: CanvasNodeSnapshot;
   onCommitEdit: (values: { content: string; height?: number; status?: TaskStatus; title: string }) => void;
   onContextMenu: (event: MouseEvent<HTMLElement>) => void;
-  onMeasure: (size: { height: number; width: number }) => void;
+  onMeasure: (size: {
+    height: number;
+    inputHandle?: { x: number; y: number };
+    outputHandle?: { x: number; y: number };
+    width: number;
+  }) => void;
   onNavigateToMention: (nodeId: string) => void;
   onPointerDown: (event: PointerEvent<HTMLElement>) => void;
   onSelect: () => void;
@@ -172,7 +177,9 @@ export const CanvasItemRenderer = ({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const contentInputRef = useRef<HTMLTextAreaElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputHandleRef = useRef<HTMLButtonElement>(null);
   const onMeasureRef = useRef(onMeasure);
+  const outputHandleRef = useRef<HTMLButtonElement>(null);
   const wasEditingRef = useRef(editing);
   const minimumNodeHeight = getMinimumNodeHeight(node);
   const minimumEditorHeight = getMinimumEditorHeight(node);
@@ -209,8 +216,22 @@ export const CanvasItemRenderer = ({
 
     const reportSize = () => {
       const rect = element.getBoundingClientRect();
+      const inputHandleRect = inputHandleRef.current?.getBoundingClientRect();
+      const outputHandleRect = outputHandleRef.current?.getBoundingClientRect();
       onMeasureRef.current({
         height: Math.max(Math.ceil(rect.height), minimumNodeHeight),
+        inputHandle: inputHandleRect
+          ? {
+              x: Math.round(inputHandleRect.left + inputHandleRect.width / 2 - rect.left),
+              y: Math.round(inputHandleRect.top + inputHandleRect.height / 2 - rect.top),
+            }
+          : undefined,
+        outputHandle: outputHandleRect
+          ? {
+              x: Math.round(outputHandleRect.left + outputHandleRect.width / 2 - rect.left),
+              y: Math.round(outputHandleRect.top + outputHandleRect.height / 2 - rect.top),
+            }
+          : undefined,
         width: Math.ceil(rect.width),
       });
     };
@@ -589,6 +610,7 @@ export const CanvasItemRenderer = ({
     return (
       <>
         <button
+          ref={inputHandleRef}
           type="button"
           aria-label="Select this block as a connection target"
           onClick={(event) => {
@@ -608,6 +630,7 @@ export const CanvasItemRenderer = ({
           <span className="h-1.5 w-1.5 rounded-full bg-sky-200/90" />
         </button>
         <button
+          ref={outputHandleRef}
           type="button"
           aria-label={connectingFrom ? 'Cancel connection' : 'Start connection'}
           onPointerDown={(event) => {

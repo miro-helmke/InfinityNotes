@@ -73,6 +73,13 @@ type ConnectionPreviewState = {
   y: number;
 };
 
+type MeasuredNodeGeometry = {
+  height: number;
+  inputHandle?: { x: number; y: number };
+  outputHandle?: { x: number; y: number };
+  width: number;
+};
+
 const clampScale = (scale: number) => Math.min(1.8, Math.max(0.25, scale));
 const CONNECTION_SNAP_RADIUS_PX = 84;
 const getFallbackNodeWidth = (node: CanvasNodeSnapshot) =>
@@ -81,11 +88,19 @@ const getFallbackNodeHeight = (node: CanvasNodeSnapshot) =>
   node.height ?? (node.kind === 'text' ? (node.variant === 'h1' ? 96 : 120) : 220);
 const getNodeHandlePoint = (
   node: CanvasNodeSnapshot,
-  size: { height: number; width: number },
+  size: MeasuredNodeGeometry,
   side: 'input' | 'output',
 ) => ({
-  x: side === 'output' ? node.x + size.width : node.x,
-  y: node.y + size.height / 2,
+  x:
+    node.x +
+    (side === 'output'
+      ? size.outputHandle?.x ?? size.width
+      : size.inputHandle?.x ?? 0),
+  y:
+    node.y +
+    (side === 'output'
+      ? size.outputHandle?.y ?? size.height / 2
+      : size.inputHandle?.y ?? size.height / 2),
 });
 
 const buildConnectionPath = (
@@ -124,14 +139,14 @@ export const CanvasBoard = ({
   const boardRef = useRef<HTMLDivElement>(null);
   const [connectionPreview, setConnectionPreview] = useState<ConnectionPreviewState | null>(null);
   const [hoveredConnectionId, setHoveredConnectionId] = useState<string | null>(null);
-  const [measuredNodeSizes, setMeasuredNodeSizes] = useState<Record<string, { height: number; width: number }>>({});
+  const [measuredNodeSizes, setMeasuredNodeSizes] = useState<Record<string, MeasuredNodeGeometry>>({});
   const [selectionRect, setSelectionRect] = useState<null | { x: number; y: number; width: number; height: number }>(null);
   const dragStateRef = useRef<DragState | null>(null);
 
   const selectedNodeIdSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
   const aiTouchedNodeIdSet = useMemo(() => new Set(aiTouchedNodeIds), [aiTouchedNodeIds]);
   const nodeLookup = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
-  const getNodeSize = useCallback((node: CanvasNodeSnapshot) =>
+  const getNodeSize = useCallback((node: CanvasNodeSnapshot): MeasuredNodeGeometry =>
     measuredNodeSizes[node.id] ?? {
       height: getFallbackNodeHeight(node),
       width: getFallbackNodeWidth(node),
@@ -606,7 +621,15 @@ export const CanvasBoard = ({
             onMeasure={(size) => {
               setMeasuredNodeSizes((current) => {
                 const existing = current[node.id];
-                if (existing && existing.height === size.height && existing.width === size.width) {
+                if (
+                  existing &&
+                  existing.height === size.height &&
+                  existing.width === size.width &&
+                  existing.inputHandle?.x === size.inputHandle?.x &&
+                  existing.inputHandle?.y === size.inputHandle?.y &&
+                  existing.outputHandle?.x === size.outputHandle?.x &&
+                  existing.outputHandle?.y === size.outputHandle?.y
+                ) {
                   return current;
                 }
 
