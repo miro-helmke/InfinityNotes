@@ -1,0 +1,249 @@
+import { ArrowRight, Clock3, Plus, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+
+import { useWorkspacesQuery, useWorkspaceMutations } from '@/hooks/use-canvas';
+import { useAuth } from '@/hooks/use-auth';
+
+const createNextProjectTitle = (existingTitles: string[]) => {
+  const baseTitle = 'New Project';
+  const normalizedTitles = new Set(existingTitles.map((title) => title.trim().toLowerCase()));
+  if (!normalizedTitles.has(baseTitle.toLowerCase())) {
+    return baseTitle;
+  }
+
+  let nextNumber = 2;
+  while (normalizedTitles.has(`${baseTitle} ${nextNumber}`.toLowerCase())) {
+    nextNumber += 1;
+  }
+
+  return `${baseTitle} ${nextNumber}`;
+};
+
+export const HomePage = () => {
+  const navigate = useNavigate();
+  const { isLoading: authLoading, user } = useAuth();
+  const workspacesQuery = useWorkspacesQuery();
+  const workspaceMutations = useWorkspaceMutations();
+  const [splashComplete, setSplashComplete] = useState(false);
+  const workspaces = useMemo(() => workspacesQuery.data ?? [], [workspacesQuery.data]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setSplashComplete(true);
+    }, 1150);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, []);
+
+  const latestWorkspace = useMemo(() => {
+    return [...workspaces].sort((left, right) => {
+      return new Date(right.updated_at).getTime() - new Date(left.updated_at).getTime();
+    })[0] ?? null;
+  }, [workspaces]);
+
+  const handleOpenWorkspace = (workspaceId: string) => {
+    navigate(`/workspace?project=${workspaceId}`);
+  };
+
+  const handleCreateWorkspace = async () => {
+    try {
+      const created = await workspaceMutations.createWorkspace.mutateAsync({
+        is_default: false,
+        title: createNextProjectTitle(workspaces.map((workspace) => workspace.title)),
+      });
+
+      navigate(`/workspace?project=${created.id}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The project could not be created.');
+    }
+  };
+
+  const isLoading = authLoading || workspacesQuery.isLoading;
+
+  return (
+    <div className="sf-canvas-shell relative min-h-screen overflow-hidden text-foreground">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(var(--color-accent),0.12),transparent_22%),radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.08),transparent_24%)]" />
+        <div className="absolute inset-0 opacity-75" style={{ backgroundImage: 'var(--sf-canvas-board-aura)' }} />
+        <div
+          className="absolute inset-0 opacity-85"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 1px 1px, var(--sf-canvas-dot) 1px, transparent 0)',
+            backgroundSize: '24px 24px',
+          }}
+        />
+      </div>
+
+      <div
+        className={`absolute inset-0 z-20 flex items-center justify-center transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          splashComplete ? 'pointer-events-none scale-[1.03] opacity-0' : 'opacity-100'
+        }`}
+      >
+        <div className="flex flex-col items-center gap-5">
+          <div className="relative flex h-24 w-24 items-center justify-center rounded-[30px] border border-white/10 bg-white/[0.04] shadow-[0_24px_80px_-36px_rgba(var(--color-accent),0.6)] backdrop-blur-2xl">
+            <div className="absolute inset-0 rounded-[30px] border border-[color:var(--sf-border)]" />
+            <div className="absolute inset-[-24px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.22),transparent_68%)] blur-2xl" />
+            <span className="relative text-2xl font-semibold tracking-[0.18em] text-foreground">SF</span>
+          </div>
+          <div className="text-center">
+            <div className="text-[13px] uppercase tracking-[0.38em] text-muted">StudyFlow</div>
+            <div className="mt-2 text-sm text-muted">Preparing your local workspace...</div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        className={`relative z-10 mx-auto flex min-h-screen w-full max-w-[1180px] flex-col px-5 pb-10 pt-10 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] md:px-8 ${
+          splashComplete ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
+        }`}
+      >
+        <section className="sf-canvas-panel mb-6 overflow-hidden rounded-[34px] px-6 py-6 md:px-8 md:py-7">
+          <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
+            <div>
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-muted">
+                <Sparkles className="h-3.5 w-3.5 text-[color:var(--sf-accent)]" />
+                Project overview
+              </div>
+              <h1 className="max-w-[760px] text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
+                Start with a project hub, then open the canvas when you are ready.
+              </h1>
+              <p className="mt-4 max-w-[720px] text-sm leading-7 text-muted md:text-base">
+                Create a new project, reopen an existing workspace, and keep StudyFlow feeling like a
+                proper desktop app instead of dropping straight into the board.
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => (latestWorkspace ? handleOpenWorkspace(latestWorkspace.id) : handleCreateWorkspace())}
+                disabled={isLoading || workspaceMutations.createWorkspace.isPending}
+                className="inline-flex items-center justify-between rounded-[24px] border border-white/[0.08] bg-white/[0.04] px-5 py-4 text-left transition hover:-translate-y-px hover:border-white/[0.14]"
+              >
+                <div>
+                  <div className="text-sm font-semibold text-foreground">
+                    {latestWorkspace ? 'Continue latest project' : 'Open canvas'}
+                  </div>
+                  <div className="mt-1 text-xs leading-5 text-muted">
+                    {latestWorkspace ? latestWorkspace.title : 'Jump into your first workspace.'}
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[color:var(--sf-accent)]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleCreateWorkspace()}
+                disabled={isLoading || workspaceMutations.createWorkspace.isPending}
+                className="inline-flex items-center justify-between rounded-[24px] border border-[color:var(--sf-accent)] bg-[color:var(--sf-accent-soft)] px-5 py-4 text-left transition hover:-translate-y-px"
+              >
+                <div>
+                  <div className="text-sm font-semibold text-foreground">Create new project</div>
+                  <div className="mt-1 text-xs leading-5 text-muted">
+                    Start a fresh infinity canvas for a new plan.
+                  </div>
+                </div>
+                <Plus className="h-4 w-4 text-[color:var(--sf-accent)]" />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+          <div className="sf-canvas-panel rounded-[30px] p-5 md:p-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold text-foreground">Projects</h2>
+                <p className="mt-1 text-sm text-muted">
+                  {user?.user_metadata?.display_name
+                    ? `${user.user_metadata.display_name}'s local projects`
+                    : 'Your local StudyFlow workspaces'}
+                </p>
+              </div>
+              <div className="rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-xs text-muted">
+                {workspaces.length} {workspaces.length === 1 ? 'project' : 'projects'}
+              </div>
+            </div>
+
+            {isLoading ? (
+              <div className="rounded-[24px] border border-white/[0.08] bg-white/[0.03] px-5 py-10 text-center text-sm text-muted">
+                Loading projects...
+              </div>
+            ) : workspaces.length ? (
+              <div className="grid gap-3">
+                {workspaces
+                  .slice()
+                  .sort((left, right) => new Date(right.updated_at).getTime() - new Date(left.updated_at).getTime())
+                  .map((workspace) => (
+                    <button
+                      key={workspace.id}
+                      type="button"
+                      onClick={() => handleOpenWorkspace(workspace.id)}
+                      className="group rounded-[24px] border border-white/[0.08] bg-white/[0.03] px-4 py-4 text-left transition hover:-translate-y-px hover:border-white/[0.14] hover:bg-white/[0.05]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="truncate text-base font-semibold text-foreground">{workspace.title}</div>
+                          <div className="mt-1 text-xs uppercase tracking-[0.24em] text-muted">
+                            {workspace.is_default ? 'Default project' : 'Project'}
+                          </div>
+                        </div>
+                        <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-muted transition group-hover:text-[color:var(--sf-accent)]" />
+                      </div>
+                      <div className="mt-3 flex items-center gap-2 text-xs text-muted">
+                        <Clock3 className="h-3.5 w-3.5" />
+                        Updated {new Date(workspace.updated_at).toLocaleString('en-US', { dateStyle: 'medium' })}
+                      </div>
+                    </button>
+                  ))}
+              </div>
+            ) : (
+              <div className="rounded-[26px] border border-dashed border-white/[0.12] bg-white/[0.03] px-5 py-10 text-center">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-[20px] border border-white/[0.08] bg-white/[0.04] text-[color:var(--sf-accent)]">
+                  <Plus className="h-5 w-5" />
+                </div>
+                <div className="text-lg font-semibold text-foreground">No projects yet</div>
+                <p className="mx-auto mt-2 max-w-[420px] text-sm leading-6 text-muted">
+                  Create your first StudyFlow project to open a new infinity canvas and start planning.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleCreateWorkspace()}
+                  className="mt-5 inline-flex items-center gap-2 rounded-full border border-[color:var(--sf-accent)] bg-[color:var(--sf-accent-soft)] px-4 py-2.5 text-sm font-medium text-foreground transition hover:-translate-y-px"
+                >
+                  <Plus className="h-4 w-4" />
+                  Create project
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="sf-canvas-panel rounded-[30px] p-5 md:p-6">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[11px] uppercase tracking-[0.24em] text-muted">
+              Before you enter the canvas
+            </div>
+            <div className="space-y-3">
+              {[
+                'Create or reopen a project first so every canvas stays clearly separated.',
+                'Use the AI prompt bar inside a project once you are ready to build notes, tasks, and plans.',
+                'Keep each project focused so playback, auto-connect, and chat context stay clean over time.',
+              ].map((item) => (
+                <div
+                  key={item}
+                  className="rounded-[22px] border border-white/[0.08] bg-white/[0.03] px-4 py-4 text-sm leading-6 text-muted"
+                >
+                  {item}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};

@@ -6,6 +6,7 @@ import '@/app/globals.css';
 import { ThemeController } from '@/app/theme-controller';
 import { WorkspaceLayout } from '@/app/workspace-layout';
 import { DashboardPage } from '@/pages/DashboardPage';
+import { HomePage } from '@/pages/HomePage';
 import { SettingsPage } from '@/pages/SettingsPage';
 
 export const App = () => (
@@ -18,27 +19,31 @@ export const App = () => (
         >
           <Route
             index
+            element={<HomePage />}
+          />
+          <Route
+            path="/workspace"
             element={<DashboardPage />}
           />
           <Route
             path="/notes"
-            element={<Navigate to="/" replace />}
+            element={<Navigate to="/workspace" replace />}
           />
           <Route
             path="/notes/:id"
-            element={<Navigate to="/" replace />}
+            element={<Navigate to="/workspace" replace />}
           />
           <Route
             path="/tasks"
-            element={<Navigate to="/" replace />}
+            element={<Navigate to="/workspace" replace />}
           />
           <Route
             path="/folders"
-            element={<Navigate to="/" replace />}
+            element={<Navigate to="/workspace" replace />}
           />
           <Route
             path="/rewards"
-            element={<Navigate to="/" replace />}
+            element={<Navigate to="/workspace" replace />}
           />
           <Route
             path="/settings"

@@ -10,7 +10,7 @@ import {
   Type,
   X,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import {
@@ -461,6 +461,7 @@ const workspaceStorageKey = (userId: string) => `studyflow:active-canvas-workspa
 
 export const CanvasWorkspace = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const { text, formatCanvasKindLower, untitledCanvasNode } = useI18n();
   const workspaceQuery = useWorkspaceQuery();
@@ -562,6 +563,7 @@ export const CanvasWorkspace = () => {
   const chatPins = chatPinsQuery.data ?? [];
   const projectOverviewQuery = useProjectOverviewQuery(workspaceId);
   const assistantRuntime = getCanvasAssistantRuntime();
+  const requestedWorkspaceId = searchParams.get('project');
   const [cooldownNow, setCooldownNow] = useState(() => Date.now());
   const cooldownRemainingMs = assistantCooldownUntil
     ? Math.max(assistantCooldownUntil - cooldownNow, 0)
@@ -625,6 +627,15 @@ export const CanvasWorkspace = () => {
       return;
     }
 
+    if (
+      requestedWorkspaceId &&
+      workspaceList.some((workspace) => workspace.id === requestedWorkspaceId) &&
+      activeWorkspaceId !== requestedWorkspaceId
+    ) {
+      setActiveWorkspaceId(requestedWorkspaceId);
+      return;
+    }
+
     if (activeWorkspaceId && workspaceList.some((workspace) => workspace.id === activeWorkspaceId)) {
       return;
     }
@@ -643,7 +654,7 @@ export const CanvasWorkspace = () => {
     if (workspaceList[0]?.id) {
       setActiveWorkspaceId(workspaceList[0].id);
     }
-  }, [activeWorkspaceId, user, workspaceList, workspaceQuery.data]);
+  }, [activeWorkspaceId, requestedWorkspaceId, user, workspaceList, workspaceQuery.data]);
 
   useEffect(() => {
     if (!user || !activeWorkspaceId) {
@@ -652,6 +663,20 @@ export const CanvasWorkspace = () => {
 
     window.localStorage.setItem(workspaceStorageKey(user.id), activeWorkspaceId);
   }, [activeWorkspaceId, user]);
+
+  useEffect(() => {
+    if (!activeWorkspaceId) {
+      return;
+    }
+
+    if (requestedWorkspaceId === activeWorkspaceId) {
+      return;
+    }
+
+    const nextSearchParams = new URLSearchParams(searchParams.toString());
+    nextSearchParams.set('project', activeWorkspaceId);
+    setSearchParams(nextSearchParams, { replace: true });
+  }, [activeWorkspaceId, requestedWorkspaceId, searchParams, setSearchParams]);
 
   useEffect(() => {
     setAnimateViewport(false);

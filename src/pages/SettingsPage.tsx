@@ -88,7 +88,12 @@ export const SettingsPage = () => {
   };
 
   const handleClose = () => {
-    navigate('/');
+    if (window.history.length > 1) {
+      navigate(-1);
+      return;
+    }
+
+    navigate('/workspace');
   };
 
   return (
