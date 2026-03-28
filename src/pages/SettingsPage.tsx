@@ -15,7 +15,7 @@ import { toast } from 'sonner';
 
 import { useI18n } from '@/lib/i18n';
 import { getLocalDbPath } from '@/lib/local-db';
-import { useProfileMutation, useProfileQuery } from '@/hooks/use-studyflow';
+import { useAppConfigMutation, useAppConfigQuery, useProfileMutation, useProfileQuery } from '@/hooks/use-studyflow';
 import { usePreferencesStore } from '@/store/preferences-store';
 import type { AccentColor, AppThemeMode } from '@/types/domain';
 
@@ -51,12 +51,17 @@ export const SettingsPage = () => {
   const { text } = useI18n();
   const profileQuery = useProfileQuery();
   const profileMutation = useProfileMutation();
+  const appConfigQuery = useAppConfigQuery();
+  const appConfigMutation = useAppConfigMutation();
   const accentColor = usePreferencesStore((state) => state.accentColor);
   const setAccentColor = usePreferencesStore((state) => state.setAccentColor);
   const themeMode = usePreferencesStore((state) => state.themeMode);
   const setThemeMode = usePreferencesStore((state) => state.setThemeMode);
   const [dbPath, setDbPath] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [geminiApiKey, setGeminiApiKey] = useState('');
+  const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash-lite');
+  const [orchestratorUrl, setOrchestratorUrl] = useState('http://localhost:8787');
   const accentOptions: { label: string; value: AccentColor; swatch: string }[] = [
     { label: text.settings.accentOptions.green, value: 'green', swatch: '#26a170' },
     { label: text.settings.accentOptions.blue, value: 'blue', swatch: '#4d7aff' },
@@ -73,6 +78,16 @@ export const SettingsPage = () => {
       .then(setDbPath)
       .catch(() => setDbPath(''));
   }, []);
+
+  useEffect(() => {
+    if (!appConfigQuery.data) {
+      return;
+    }
+
+    setGeminiApiKey(appConfigQuery.data.gemini_api_key ?? '');
+    setGeminiModel(appConfigQuery.data.gemini_model ?? 'gemini-2.5-flash-lite');
+    setOrchestratorUrl(appConfigQuery.data.orchestrator_url ?? 'http://localhost:8787');
+  }, [appConfigQuery.data]);
 
   const handleSaveProfile = async () => {
     try {
@@ -94,6 +109,24 @@ export const SettingsPage = () => {
     }
 
     navigate('/workspace');
+  };
+
+  const handleSaveAiSetup = async () => {
+    if (!orchestratorUrl.trim() || !geminiApiKey.trim()) {
+      toast.error('Please add both the local orchestrator URL and your Gemini API key.');
+      return;
+    }
+
+    try {
+      await appConfigMutation.mutateAsync({
+        gemini_api_key: geminiApiKey,
+        gemini_model: geminiModel,
+        orchestrator_url: orchestratorUrl,
+      });
+      toast.success('AI setup saved.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'AI setup could not be saved.');
+    }
   };
 
   return (
@@ -261,6 +294,71 @@ export const SettingsPage = () => {
                 <div className="sf-canvas-panel-soft rounded-[22px] p-4 text-sm leading-6 text-muted">
                   {text.settings.instantApply}
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <section className={settingsCardClass}>
+            <div className="mb-5 flex items-start gap-3">
+              <div className="sf-canvas-panel-soft flex h-11 w-11 items-center justify-center rounded-2xl text-[color:var(--sf-accent)]">
+                <Monitor className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">AI setup</h2>
+                <p className="mt-1 text-sm leading-6 text-muted">
+                  Review or update the local Gemini orchestrator setup that powers the prompt bar.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <label className="grid gap-2.5">
+                <span className={fieldLabelClass}>Local orchestrator URL</span>
+                <input
+                  value={orchestratorUrl}
+                  onChange={(event) => setOrchestratorUrl(event.target.value)}
+                  placeholder="http://localhost:8787"
+                  className="sf-canvas-input h-12 rounded-[18px] px-4 text-sm"
+                />
+              </label>
+
+              <label className="grid gap-2.5">
+                <span className={fieldLabelClass}>Gemini API key</span>
+                <input
+                  type="password"
+                  value={geminiApiKey}
+                  onChange={(event) => setGeminiApiKey(event.target.value)}
+                  placeholder="AIza..."
+                  className="sf-canvas-input h-12 rounded-[18px] px-4 text-sm sf-allow-select"
+                />
+              </label>
+
+              <label className="grid gap-2.5">
+                <span className={fieldLabelClass}>Gemini model</span>
+                <input
+                  value={geminiModel}
+                  onChange={(event) => setGeminiModel(event.target.value)}
+                  placeholder="gemini-2.5-flash-lite"
+                  className="sf-canvas-input h-12 rounded-[18px] px-4 text-sm"
+                />
+              </label>
+
+              <div className="sf-canvas-panel-soft rounded-[22px] p-4 text-sm leading-6 text-muted">
+                Saved locally to:
+                <span className="ml-2 break-all font-mono text-xs text-foreground">
+                  {appConfigQuery.data?.env_path ?? 'Loading...'}
+                </span>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveAiSetup()}
+                  className="inline-flex items-center gap-2 rounded-full bg-[color:var(--sf-accent)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_12px_32px_-18px_rgba(var(--color-accent),0.78)] transition hover:-translate-y-px hover:opacity-95"
+                >
+                  <Save className="h-4 w-4" />
+                  Save AI setup
+                </button>
               </div>
             </div>
           </section>

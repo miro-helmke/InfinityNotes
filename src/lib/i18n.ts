@@ -76,7 +76,7 @@ const englishTranslations = {
       hideChat: 'Hide chat',
       hidePrompt: 'Hide prompt',
       legacyReady:
-        'Connected through VITE_CANVAS_AI_ENDPOINT. This bypasses the new Gemini orchestrator flow.',
+        'Connected through a legacy AI endpoint. This bypasses the local Gemini orchestrator flow.',
       newThread: 'New thread',
       noChatYet: 'No chat yet.',
       orchestratorReady:
@@ -89,7 +89,7 @@ const englishTranslations = {
       roleUser: 'You',
       sendPrompt: 'Send prompt',
       setupRequired:
-        'Set VITE_CANVAS_ORCHESTRATOR_URL in .env and start the local orchestrator with GEMINI_API_KEY.',
+        'Add your local orchestrator URL and Gemini API key in onboarding or Settings.',
       showChat: 'Show chat',
       showPrompt: 'Show prompt',
     },

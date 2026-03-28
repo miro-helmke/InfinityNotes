@@ -1,4 +1,5 @@
-import { env } from '@/lib/env';
+import { getLocalAppConfig } from '@/lib/local-db';
+import type { AppConfig } from '@/types/domain';
 
 import type {
   CanvasAllowedNodeType,
@@ -14,6 +15,15 @@ export type CanvasAssistantRuntime = {
   label: string;
   mode: 'legacy' | 'missing' | 'orchestrator';
   statusMessage: string;
+};
+
+const defaultRuntimeConfig: AppConfig = {
+  env_path: '',
+  gemini_api_key: '',
+  gemini_model: 'gemini-2.5-flash-lite',
+  gemini_min_request_interval_ms: 12000,
+  is_complete: false,
+  orchestrator_url: 'http://localhost:8787',
 };
 
 const UUID_PATTERN =
@@ -70,33 +80,25 @@ const parseResponseError = async (response: Response, fallbackMessage: string) =
   return fallbackMessage;
 };
 
-export const getCanvasAssistantRuntime = (): CanvasAssistantRuntime => {
-  if (env.canvasOrchestratorUrl) {
+export const getCanvasAssistantRuntime = (
+  config: AppConfig | null | undefined = defaultRuntimeConfig,
+): CanvasAssistantRuntime => {
+  if (config?.orchestrator_url?.trim() && config.is_complete) {
     return {
       isConfigured: true,
       label: 'Gemini Orchestrator',
       mode: 'orchestrator',
       statusMessage:
-        'Connected through the local Gemini orchestrator. Prompts stay project-aware and use function calling.',
-    };
-  }
-
-  if (env.canvasAiEndpoint) {
-    return {
-      isConfigured: true,
-      label: 'Custom AI Endpoint',
-      mode: 'legacy',
-      statusMessage:
-        'Connected through VITE_CANVAS_AI_ENDPOINT. This bypasses the new Gemini orchestrator flow.',
+        'Connected through your local Gemini orchestrator. Prompts stay project-aware and use function calling.',
     };
   }
 
   return {
     isConfigured: false,
-    label: 'Gemini Setup Required',
+    label: 'AI Setup Required',
     mode: 'missing',
     statusMessage:
-      'Set VITE_CANVAS_ORCHESTRATOR_URL in .env and start the local orchestrator with GEMINI_API_KEY.',
+      'Add your Gemini API key and local orchestrator URL to finish setup.',
   };
 };
 
@@ -121,11 +123,14 @@ export const runCanvasAgent = async ({
   selectedNodeId: string | null;
   viewport: CanvasViewport;
 }) => {
-  if (env.canvasOrchestratorUrl) {
+  const config = await getLocalAppConfig().catch(() => defaultRuntimeConfig);
+  const orchestratorUrl = config.orchestrator_url?.trim();
+
+  if (orchestratorUrl && config.is_complete) {
     const safeSelectedNodeIds = isUuid(selectedNodeId) ? [selectedNodeId] : [];
     const safePinnedContextIds = pinnedContextIds.filter(isUuid);
 
-    const response = await fetch(`${env.canvasOrchestratorUrl.replace(/\/$/, '')}/v1/chat/respond`, {
+    const response = await fetch(`${orchestratorUrl.replace(/\/$/, '')}/v1/chat/respond`, {
       body: JSON.stringify({
         message: prompt,
         allowedNodeTypes,
@@ -177,35 +182,6 @@ export const runCanvasAgent = async ({
     } satisfies CanvasAgentResponse;
   }
 
-  if (!env.canvasAiEndpoint) {
-    throw new Error(getCanvasAssistantRuntime().statusMessage);
-  }
-
-  const response = await fetch(env.canvasAiEndpoint, {
-    body: JSON.stringify({
-      messages,
-      nodes,
-      prompt,
-      selectedNodeId,
-    }),
-    headers: {
-      'Content-Type': 'application/json',
-      ...(env.canvasAiToken ? { Authorization: `Bearer ${env.canvasAiToken}` } : {}),
-    },
-    method: 'POST',
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      await parseResponseError(response, `Canvas AI request failed with status ${response.status}.`),
-    );
-  }
-
-  const json = (await response.json()) as Partial<CanvasAgentResponse>;
-
-  if (!json.message || !Array.isArray(json.actions)) {
-    throw new Error('Canvas AI response is missing the expected message/actions shape.');
-  }
-
-  return json as CanvasAgentResponse;
+  void messages;
+  throw new Error(getCanvasAssistantRuntime(config).statusMessage);
 };

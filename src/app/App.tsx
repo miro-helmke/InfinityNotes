@@ -5,9 +5,25 @@ import '@/app/globals.css';
 
 import { ThemeController } from '@/app/theme-controller';
 import { WorkspaceLayout } from '@/app/workspace-layout';
+import { useAppConfigQuery } from '@/hooks/use-studyflow';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { HomePage } from '@/pages/HomePage';
+import { OnboardingPage } from '@/pages/OnboardingPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+
+const LandingPage = () => {
+  const appConfigQuery = useAppConfigQuery();
+
+  if (appConfigQuery.isLoading) {
+    return <div className="sf-canvas-shell min-h-screen" />;
+  }
+
+  if (!appConfigQuery.data?.is_complete) {
+    return <OnboardingPage />;
+  }
+
+  return <HomePage />;
+};
 
 export const App = () => (
   <>
@@ -19,7 +35,7 @@ export const App = () => (
         >
           <Route
             index
-            element={<HomePage />}
+            element={<LandingPage />}
           />
           <Route
             path="/workspace"

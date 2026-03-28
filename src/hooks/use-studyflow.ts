@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { queryKeys } from '@/lib/constants/query-keys';
 import { rewardThemes } from '@/lib/constants/themes';
 import {
+  appConfigApi,
   folderApi,
   getAvailableRewardThemes,
   noteApi,
@@ -17,7 +18,7 @@ import {
   taskApi,
 } from '@/lib/studyflow-api';
 import { isToday } from '@/lib/utils/date';
-import type { Folder, Note, Profile, Task } from '@/types/domain';
+import type { AppConfig, Folder, Note, Profile, Task } from '@/types/domain';
 
 const invalidateWorkspace = async (queryClient: ReturnType<typeof useQueryClient>) => {
   await Promise.all([
@@ -38,6 +39,12 @@ export const useProfileQuery = () => {
     enabled: Boolean(user),
   });
 };
+
+export const useAppConfigQuery = () =>
+  useQuery({
+    queryKey: queryKeys.appConfig,
+    queryFn: () => appConfigApi.get(),
+  });
 
 export const useFoldersQuery = (projectId: string | undefined) => {
   const { user } = useAuth();
@@ -234,5 +241,22 @@ export const useProfileMutation = () => {
     mutationFn: (values: Pick<Profile, 'display_name' | 'username' | 'active_theme'>) =>
       profileApi.update(user!.id, values),
     onSuccess: () => invalidateWorkspace(queryClient),
+  });
+};
+
+export const useAppConfigMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (values: {
+      gemini_api_key?: string;
+      gemini_model?: string;
+      gemini_min_request_interval_ms?: number;
+      orchestrator_url?: string;
+    }) => appConfigApi.update(values),
+    onSuccess: async (config: AppConfig) => {
+      queryClient.setQueryData(queryKeys.appConfig, config);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.appConfig });
+    },
   });
 };

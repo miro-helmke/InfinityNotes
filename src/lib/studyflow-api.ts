@@ -1,7 +1,7 @@
 import type { LocalAuthUser } from '@/lib/local-db';
-import { bootstrapLocalSession, invokeLocalDb } from '@/lib/local-db';
+import { bootstrapLocalSession, getLocalAppConfig, invokeLocalDb, updateLocalAppConfig } from '@/lib/local-db';
 import { isStringArrayJson } from '@/types/domain';
-import type { Folder, Note, PointEvent, Profile, RewardTheme, Task } from '@/types/domain';
+import type { AppConfig, Folder, Note, PointEvent, Profile, RewardTheme, Task } from '@/types/domain';
 
 const normalizeNote = (note: Note): Note => ({
   ...note,
@@ -52,6 +52,21 @@ export const profileApi = {
 
   async update(userId: string, values: ProfileUpdate) {
     return invokeLocalDb<Profile>('profile.update', { userId, values });
+  },
+};
+
+export const appConfigApi = {
+  async get() {
+    return getLocalAppConfig() as Promise<AppConfig>;
+  },
+
+  async update(values: {
+    gemini_api_key?: string;
+    gemini_model?: string;
+    gemini_min_request_interval_ms?: number;
+    orchestrator_url?: string;
+  }) {
+    return updateLocalAppConfig(values) as Promise<AppConfig>;
   },
 };
 

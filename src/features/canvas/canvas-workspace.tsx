@@ -25,6 +25,7 @@ import {
 } from '@/hooks/use-canvas';
 import { useAuth } from '@/hooks/use-auth';
 import {
+  useAppConfigQuery,
   useFolderMutations,
   useFoldersQuery,
   useNoteMutations,
@@ -562,7 +563,8 @@ export const CanvasWorkspace = () => {
   const chatPinsQuery = useChatContextPinsQuery(activeThreadId ?? undefined);
   const chatPins = chatPinsQuery.data ?? [];
   const projectOverviewQuery = useProjectOverviewQuery(workspaceId);
-  const assistantRuntime = getCanvasAssistantRuntime();
+  const appConfigQuery = useAppConfigQuery();
+  const assistantRuntime = getCanvasAssistantRuntime(appConfigQuery.data);
   const requestedWorkspaceId = searchParams.get('project');
   const [cooldownNow, setCooldownNow] = useState(() => Date.now());
   const cooldownRemainingMs = assistantCooldownUntil

@@ -1,4 +1,5 @@
 export const queryKeys = {
+  appConfig: ['app-config'] as const,
   canvasConnections: ['canvas-connections'] as const,
   canvasItems: ['canvas-items'] as const,
   chatContextPins: ['chat-context-pins'] as const,

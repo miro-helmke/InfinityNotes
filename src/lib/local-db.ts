@@ -27,6 +27,15 @@ export interface ImportReport {
   imported_counts: Record<string, number>;
 }
 
+export interface LocalAppConfig {
+  env_path: string;
+  gemini_api_key: string;
+  gemini_model: string;
+  gemini_min_request_interval_ms: number;
+  is_complete: boolean;
+  orchestrator_url: string;
+}
+
 export interface SupabaseImportSnapshot {
   activities?: unknown[];
   canvas_connections?: unknown[];
@@ -56,6 +65,15 @@ export const getLocalDbPath = () => invoke<string>('get_local_db_path');
 
 export const invokeLocalDb = <T>(action: string, payload?: unknown) =>
   invoke<T>('local_db_execute', { action, payload });
+
+export const getLocalAppConfig = () => invokeLocalDb<LocalAppConfig>('appConfig.get');
+
+export const updateLocalAppConfig = (values: {
+  gemini_api_key?: string;
+  gemini_model?: string;
+  gemini_min_request_interval_ms?: number;
+  orchestrator_url?: string;
+}) => invokeLocalDb<LocalAppConfig>('appConfig.update', { values });
 
 export const importSupabaseSnapshot = (snapshot: SupabaseImportSnapshot) =>
   invoke<ImportReport>('import_supabase_snapshot', { snapshot });

@@ -57,18 +57,17 @@ const loadDotEnvFile = (filePath) => {
 ].forEach(loadDotEnvFile);
 
 const PORT = Number.parseInt(process.env.PORT ?? '8787', 10);
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? '';
-const GEMINI_MODEL = (process.env.GEMINI_MODEL ?? 'gemini-2.5-flash').trim();
-const MODEL_SUPPORTS_SYSTEM_INSTRUCTION = !/^gemma-/i.test(GEMINI_MODEL);
-const MODEL_SUPPORTS_JSON_MODE = !/^gemma-/i.test(GEMINI_MODEL);
+const DEFAULT_GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? '';
+const DEFAULT_GEMINI_MODEL =
+  (process.env.GEMINI_MODEL ?? 'gemini-2.5-flash-lite').trim() || 'gemini-2.5-flash-lite';
 const LOCAL_PROFILE_ID = '00000000-0000-4000-8000-000000000001';
 const LOCAL_EMAIL = 'local@studyflow.app';
 const DEFAULT_WORKSPACE_TITLE = 'Research Canvas';
 const GENERAL_THREAD_TITLE = 'General';
 const DEFAULT_FOLDER_SPECS = [
-  ['Allgemein', '#64748b'],
-  ['Schule / Studium', '#2563eb'],
-  ['Privat', '#7c3aed'],
+  ['General', '#64748b'],
+  ['School / Study', '#2563eb'],
+  ['Personal', '#7c3aed'],
 ];
 const SCHEMA_SQL = readFileSync(resolve(rootDirectory, 'local-db/schema.sql'), 'utf8');
 
@@ -98,6 +97,11 @@ const resolveLocalDbPath = () => {
 };
 
 const LOCAL_DB_PATH = resolveLocalDbPath();
+const APP_ENV_PATH = resolve(dirname(LOCAL_DB_PATH), '.env.local');
+const DEFAULT_GEMINI_MIN_REQUEST_INTERVAL_MS = Math.max(
+  4_000,
+  Number.parseInt(process.env.GEMINI_MIN_REQUEST_INTERVAL_MS ?? '12000', 10) || 12_000,
+);
 
 const buildCorsHeaders = (request) => {
   const origin = request.headers.origin ?? '*';
@@ -227,6 +231,70 @@ const getMeta = (db, key) => {
   const row = db.prepare('SELECT value FROM app_meta WHERE key = ? LIMIT 1').get(key);
   return row?.value ?? null;
 };
+
+const parseEnvEntries = (filePath) => {
+  if (!existsSync(filePath)) {
+    return {};
+  }
+
+  const source = readFileSync(filePath, 'utf8');
+  return source.split(/\r?\n/).reduce((entries, line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) {
+      return entries;
+    }
+
+    const separatorIndex = trimmed.indexOf('=');
+    if (separatorIndex <= 0) {
+      return entries;
+    }
+
+    const key = trimmed.slice(0, separatorIndex).trim();
+    const rawValue = trimmed.slice(separatorIndex + 1).trim();
+    if (!key) {
+      return entries;
+    }
+
+    entries[key] = stripQuotes(rawValue);
+    return entries;
+  }, {});
+};
+
+const readRuntimeAppConfig = (db = getDatabase()) => {
+  const envEntries = parseEnvEntries(APP_ENV_PATH);
+  const orchestratorUrl =
+    safeTrimmedString(getMeta(db, 'app_config.orchestrator_url')) ||
+    safeTrimmedString(envEntries.VITE_CANVAS_ORCHESTRATOR_URL) ||
+    `http://localhost:${PORT}`;
+  const geminiApiKey =
+    safeTrimmedString(getMeta(db, 'app_config.gemini_api_key')) ||
+    safeTrimmedString(envEntries.GEMINI_API_KEY) ||
+    safeTrimmedString(DEFAULT_GEMINI_API_KEY);
+  const geminiModel =
+    safeTrimmedString(getMeta(db, 'app_config.gemini_model')) ||
+    safeTrimmedString(envEntries.GEMINI_MODEL) ||
+    DEFAULT_GEMINI_MODEL;
+  const geminiMinRequestIntervalMs = Math.max(
+    4_000,
+    Number.parseInt(
+      safeTrimmedString(getMeta(db, 'app_config.gemini_min_request_interval_ms')) ||
+        safeTrimmedString(envEntries.GEMINI_MIN_REQUEST_INTERVAL_MS) ||
+        `${DEFAULT_GEMINI_MIN_REQUEST_INTERVAL_MS}`,
+      10,
+    ) || DEFAULT_GEMINI_MIN_REQUEST_INTERVAL_MS,
+  );
+
+  return {
+    geminiApiKey,
+    geminiMinRequestIntervalMs,
+    geminiModel,
+    isComplete: Boolean(orchestratorUrl && geminiApiKey),
+    orchestratorUrl,
+  };
+};
+
+const modelSupportsSystemInstruction = (model) => !/^gemma-/i.test(model);
+const modelSupportsJsonMode = (model) => !/^gemma-/i.test(model);
 
 const setMeta = (db, key, value) => {
   db.prepare(`
@@ -2165,11 +2233,6 @@ const executeTool = async ({
   }
 };
 
-const GEMINI_MIN_REQUEST_INTERVAL_MS = Math.max(
-  1000,
-  Number.parseInt(process.env.GEMINI_MIN_REQUEST_INTERVAL_MS ?? '12000', 10) || 12000,
-);
-
 const TOOL_PLAN_NAMES = [
   'create_canvas_nodes',
   'update_canvas_nodes',
@@ -2321,23 +2384,23 @@ const getActiveGeminiCooldown = (model) => {
   });
 };
 
-const reserveGeminiSlot = (model) => {
+const reserveGeminiSlot = (model, minimumIntervalMs) => {
   const activeCooldown = getActiveGeminiCooldown(model);
   if (activeCooldown) {
     return activeCooldown;
   }
 
-  geminiNextAllowedAtByModel.set(model, Date.now() + GEMINI_MIN_REQUEST_INTERVAL_MS);
+  geminiNextAllowedAtByModel.set(model, Date.now() + minimumIntervalMs);
   return null;
 };
 
-const extendGeminiCooldown = (model, retryAfterMs) => {
+const extendGeminiCooldown = (model, retryAfterMs, minimumIntervalMs) => {
   const currentNextAllowedAt = geminiNextAllowedAtByModel.get(model) ?? 0;
-  const nextAllowedAt = Date.now() + Math.max(retryAfterMs, GEMINI_MIN_REQUEST_INTERVAL_MS);
+  const nextAllowedAt = Date.now() + Math.max(retryAfterMs, minimumIntervalMs);
   geminiNextAllowedAtByModel.set(model, Math.max(currentNextAllowedAt, nextAllowedAt));
 };
 
-const extractGeminiRateLimitPayload = (payload) => {
+const extractGeminiRateLimitPayload = (payload, fallback) => {
   if (!payload || typeof payload !== 'object' || !payload.error || typeof payload.error !== 'object') {
     return null;
   }
@@ -2348,13 +2411,13 @@ const extractGeminiRateLimitPayload = (payload) => {
   const quotaViolation = Array.isArray(quotaFailure?.violations) ? quotaFailure.violations[0] : null;
   const retryAfterMs =
     parseDurationToMs(typeof retryInfo?.retryDelay === 'string' ? retryInfo.retryDelay : '') ??
-    GEMINI_MIN_REQUEST_INTERVAL_MS;
+    fallback.geminiMinRequestIntervalMs;
 
   return createRateLimitPayload({
     model:
       typeof quotaViolation?.quotaDimensions?.model === 'string'
         ? quotaViolation.quotaDimensions.model
-        : GEMINI_MODEL,
+        : fallback.geminiModel,
     providerMessage:
       typeof payload.error.message === 'string' && payload.error.message.trim()
         ? payload.error.message.trim()
@@ -2759,8 +2822,8 @@ const buildModelInstructionText = ({ allowedNodeTypes, contextText }) =>
     contextText,
   ].join('\n');
 
-const buildGeminiRequestContents = ({ allowedNodeTypes, contents, contextText }) => {
-  if (MODEL_SUPPORTS_SYSTEM_INSTRUCTION) {
+const buildGeminiRequestContents = ({ allowedNodeTypes, contents, contextText, geminiModel }) => {
+  if (modelSupportsSystemInstruction(geminiModel)) {
     return contents;
   }
 
@@ -2784,25 +2847,33 @@ const extractText = (parts = []) =>
     .join('\n')
     .trim();
 
-const callGemini = async ({ allowedNodeTypes, contents, contextText }) => {
-  const reservedCooldown = reserveGeminiSlot(GEMINI_MODEL);
+const callGemini = async ({ allowedNodeTypes, contents, contextText, runtimeConfig }) => {
+  const reservedCooldown = reserveGeminiSlot(
+    runtimeConfig.geminiModel,
+    runtimeConfig.geminiMinRequestIntervalMs,
+  );
   if (reservedCooldown) {
     throw new GeminiRateLimitError(reservedCooldown);
   }
 
-  const requestContents = buildGeminiRequestContents({ allowedNodeTypes, contents, contextText });
+  const requestContents = buildGeminiRequestContents({
+    allowedNodeTypes,
+    contents,
+    contextText,
+    geminiModel: runtimeConfig.geminiModel,
+  });
   const requestBody = {
     contents: requestContents,
     generationConfig: {
       temperature: 0.2,
-      ...(MODEL_SUPPORTS_JSON_MODE
+      ...(modelSupportsJsonMode(runtimeConfig.geminiModel)
         ? {
             responseJsonSchema: STRUCTURED_RESPONSE_SCHEMA,
             responseMimeType: 'application/json',
           }
         : {}),
     },
-    ...(MODEL_SUPPORTS_SYSTEM_INSTRUCTION
+    ...(modelSupportsSystemInstruction(runtimeConfig.geminiModel)
       ? {
           systemInstruction: {
             parts: [
@@ -2816,7 +2887,7 @@ const callGemini = async ({ allowedNodeTypes, contents, contextText }) => {
   };
 
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${runtimeConfig.geminiModel}:generateContent?key=${runtimeConfig.geminiApiKey}`,
     {
       body: JSON.stringify(requestBody),
       headers: {
@@ -2829,14 +2900,18 @@ const callGemini = async ({ allowedNodeTypes, contents, contextText }) => {
   if (response.status === 429) {
     const payload = await response.json().catch(() => null);
     const rateLimitPayload =
-      extractGeminiRateLimitPayload(payload) ??
+      extractGeminiRateLimitPayload(payload, runtimeConfig) ??
       createRateLimitPayload({
-        model: GEMINI_MODEL,
+        model: runtimeConfig.geminiModel,
         providerMessage: 'Gemini free-tier limit reached. Please retry shortly.',
-        retryAfterMs: GEMINI_MIN_REQUEST_INTERVAL_MS,
+        retryAfterMs: runtimeConfig.geminiMinRequestIntervalMs,
       });
 
-    extendGeminiCooldown(GEMINI_MODEL, rateLimitPayload.retryAfterMs);
+    extendGeminiCooldown(
+      runtimeConfig.geminiModel,
+      rateLimitPayload.retryAfterMs,
+      runtimeConfig.geminiMinRequestIntervalMs,
+    );
     throw new GeminiRateLimitError(rateLimitPayload);
   }
 
@@ -2949,6 +3024,7 @@ const loadContext = async ({
 const handleRespond = async (request) => {
   const db = getDatabase();
   const bootstrap = ensureBootstrap(db);
+  const runtimeConfig = readRuntimeAppConfig(db);
   const payload = await readBody(request);
 
   const {
@@ -2966,11 +3042,11 @@ const handleRespond = async (request) => {
     return json(400, { error: 'projectId, threadId and message are required.' });
   }
 
-  if (!GEMINI_API_KEY) {
+  if (!runtimeConfig.isComplete) {
     return json(200, {
       actions: [],
       assistantMessage:
-        'Gemini is not configured on the local orchestrator yet. Set GEMINI_API_KEY and restart the service.',
+        'Gemini is not configured on the local orchestrator yet. Add your Gemini API key and orchestrator URL in onboarding or Settings.',
       executedTools: [],
       pinContext: [],
       playbackSteps: [],
@@ -2979,7 +3055,7 @@ const handleRespond = async (request) => {
     });
   }
 
-  const activeCooldown = getActiveGeminiCooldown(GEMINI_MODEL);
+  const activeCooldown = getActiveGeminiCooldown(runtimeConfig.geminiModel);
   if (activeCooldown) {
     return json(429, activeCooldown);
   }
@@ -3068,7 +3144,12 @@ const handleRespond = async (request) => {
   });
 
   try {
-    const plan = await callGemini({ allowedNodeTypes: normalizedAllowedNodeTypes, contents, contextText });
+    const plan = await callGemini({
+      allowedNodeTypes: normalizedAllowedNodeTypes,
+      contents,
+      contextText,
+      runtimeConfig,
+    });
     const executedTools = [];
     const clientActions = [];
     const playbackSteps = [];
@@ -3217,14 +3298,18 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === 'GET' && url.pathname === '/health') {
+      const runtimeConfig = readRuntimeAppConfig();
       send(
         response,
         json(
           200,
           {
             dbPath: LOCAL_DB_PATH,
-            model: GEMINI_MODEL,
+            envPath: APP_ENV_PATH,
+            isConfigured: runtimeConfig.isComplete,
+            model: runtimeConfig.geminiModel,
             ok: true,
+            orchestratorUrl: runtimeConfig.orchestratorUrl,
           },
           corsHeaders,
         ),

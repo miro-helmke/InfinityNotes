@@ -216,5 +216,14 @@ export interface RewardUnlock {
   unlockAt: number;
 }
 
+export interface AppConfig {
+  env_path: string;
+  gemini_api_key: string;
+  gemini_model: string;
+  gemini_min_request_interval_ms: number;
+  is_complete: boolean;
+  orchestrator_url: string;
+}
+
 export const isStringArrayJson = (value: Json): value is string[] =>
   Array.isArray(value) && value.every((entry) => typeof entry === 'string');

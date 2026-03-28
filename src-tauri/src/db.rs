@@ -33,6 +33,25 @@ pub struct AppState {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppConfigRecord {
+    pub env_path: String,
+    pub gemini_api_key: String,
+    pub gemini_model: String,
+    pub gemini_min_request_interval_ms: i64,
+    pub is_complete: bool,
+    pub orchestrator_url: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppConfigUpdateValues {
+    pub gemini_api_key: Option<String>,
+    pub gemini_model: Option<String>,
+    pub gemini_min_request_interval_ms: Option<i64>,
+    pub orchestrator_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LocalSession {
     pub profile_id: String,
     pub started_at: String,
@@ -773,6 +792,132 @@ fn get_meta(connection: &Connection, key: &str) -> AppResult<Option<String>> {
         )
         .optional()
         .map_err(|error| error.to_string())
+}
+
+fn local_env_path(db_path: &Path) -> PathBuf {
+    db_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join(".env.local")
+}
+
+fn parse_env_file(path: &Path) -> BTreeMap<String, String> {
+    let Ok(source) = fs::read_to_string(path) else {
+        return BTreeMap::new();
+    };
+
+    source
+        .lines()
+        .filter_map(|line| {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                return None;
+            }
+
+            let separator_index = trimmed.find('=')?;
+            let key = trimmed[..separator_index].trim();
+            let value = trimmed[separator_index + 1..].trim().trim_matches('"').trim_matches('\'');
+            if key.is_empty() {
+                return None;
+            }
+
+            Some((key.to_string(), value.to_string()))
+        })
+        .collect()
+}
+
+fn write_env_file(path: &Path, entries: &BTreeMap<String, String>) -> AppResult<()> {
+    ensure_parent_directory(path)?;
+    let mut content = String::from("# StudyFlow local app configuration\n");
+    for (key, value) in entries {
+        content.push_str(key);
+        content.push('=');
+        content.push_str(value);
+        content.push('\n');
+    }
+
+    fs::write(path, content).map_err(|error| error.to_string())
+}
+
+fn read_app_config(connection: &Connection, db_path: &Path) -> AppResult<AppConfigRecord> {
+    let env_path = local_env_path(db_path);
+    let env_entries = parse_env_file(&env_path);
+
+    let orchestrator_url = get_meta(connection, "app_config.orchestrator_url")?
+        .or_else(|| env_entries.get("VITE_CANVAS_ORCHESTRATOR_URL").cloned())
+        .unwrap_or_else(|| "http://localhost:8787".to_string());
+    let gemini_api_key = get_meta(connection, "app_config.gemini_api_key")?
+        .or_else(|| env_entries.get("GEMINI_API_KEY").cloned())
+        .unwrap_or_default();
+    let gemini_model = get_meta(connection, "app_config.gemini_model")?
+        .or_else(|| env_entries.get("GEMINI_MODEL").cloned())
+        .unwrap_or_else(|| "gemini-2.5-flash-lite".to_string());
+    let gemini_min_request_interval_ms = get_meta(connection, "app_config.gemini_min_request_interval_ms")?
+        .or_else(|| env_entries.get("GEMINI_MIN_REQUEST_INTERVAL_MS").cloned())
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(12_000);
+    let is_complete = !orchestrator_url.trim().is_empty() && !gemini_api_key.trim().is_empty();
+
+    Ok(AppConfigRecord {
+        env_path: env_path.to_string_lossy().into_owned(),
+        gemini_api_key,
+        gemini_model,
+        gemini_min_request_interval_ms,
+        is_complete,
+        orchestrator_url,
+    })
+}
+
+fn update_app_config(
+    connection: &Connection,
+    db_path: &Path,
+    values: AppConfigUpdateValues,
+) -> AppResult<AppConfigRecord> {
+    let current = read_app_config(connection, db_path)?;
+    let orchestrator_url = values
+        .orchestrator_url
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or(current.orchestrator_url);
+    let gemini_api_key = values
+        .gemini_api_key
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or(current.gemini_api_key);
+    let gemini_model = values
+        .gemini_model
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or(current.gemini_model);
+    let gemini_min_request_interval_ms = values
+        .gemini_min_request_interval_ms
+        .map(|value| value.max(1000))
+        .unwrap_or(current.gemini_min_request_interval_ms);
+
+    set_meta(connection, "app_config.orchestrator_url", &orchestrator_url)?;
+    set_meta(connection, "app_config.gemini_api_key", &gemini_api_key)?;
+    set_meta(connection, "app_config.gemini_model", &gemini_model)?;
+    set_meta(
+        connection,
+        "app_config.gemini_min_request_interval_ms",
+        &gemini_min_request_interval_ms.to_string(),
+    )?;
+
+    let env_path = local_env_path(db_path);
+    let mut env_entries = BTreeMap::new();
+    env_entries.insert(
+        "VITE_CANVAS_ORCHESTRATOR_URL".to_string(),
+        orchestrator_url.clone(),
+    );
+    env_entries.insert("GEMINI_API_KEY".to_string(), gemini_api_key.clone());
+    env_entries.insert("GEMINI_MODEL".to_string(), gemini_model.clone());
+    env_entries.insert(
+        "GEMINI_MIN_REQUEST_INTERVAL_MS".to_string(),
+        gemini_min_request_interval_ms.to_string(),
+    );
+    write_env_file(&env_path, &env_entries)?;
+
+    read_app_config(connection, db_path)
 }
 
 fn first_profile_id(connection: &Connection) -> AppResult<Option<String>> {
@@ -1865,6 +2010,18 @@ fn rebuild_all_fts(connection: &Connection) -> AppResult<()> {
 
 fn local_db_execute_inner(connection: &Connection, action: &str, payload: Option<Value>) -> AppResult<Value> {
     match action {
+        "appConfig.get" => {
+            serialize(read_app_config(connection, &default_data_dir())?)
+        }
+        "appConfig.update" => {
+            #[derive(Debug, Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Payload {
+                values: AppConfigUpdateValues,
+            }
+            let payload: Payload = payload_required(payload)?;
+            serialize(update_app_config(connection, &default_data_dir(), payload.values)?)
+        }
         "profile.getOrCreate" => {
             let bootstrap = ensure_bootstrap(connection)?;
             let profile = get_profile(connection, &bootstrap.user.id)?
