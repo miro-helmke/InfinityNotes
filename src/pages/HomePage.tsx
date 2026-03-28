@@ -1,4 +1,4 @@
-import { ArrowRight, Clock3, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, Clock3, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -60,6 +60,20 @@ export const HomePage = () => {
       navigate(`/workspace?project=${created.id}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The project could not be created.');
+    }
+  };
+
+  const handleDeleteWorkspace = async (workspaceId: string, workspaceTitle: string) => {
+    const confirmed = window.confirm(`Delete "${workspaceTitle}" and all of its canvas data?`);
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await workspaceMutations.deleteWorkspace.mutateAsync(workspaceId);
+      toast.success('Project deleted.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The project could not be deleted.');
     }
   };
 
@@ -200,26 +214,45 @@ export const HomePage = () => {
                   .slice()
                   .sort((left, right) => new Date(right.updated_at).getTime() - new Date(left.updated_at).getTime())
                   .map((workspace) => (
-                    <button
+                    <div
                       key={workspace.id}
-                      type="button"
-                      onClick={() => handleOpenWorkspace(workspace.id)}
-                      className="group rounded-[22px] border border-white/[0.08] bg-white/[0.03] px-4 py-3.5 text-left transition hover:-translate-y-px hover:border-white/[0.14] hover:bg-white/[0.05]"
+                      className="group rounded-[22px] border border-white/[0.08] bg-white/[0.03] px-4 py-3.5 transition hover:-translate-y-px hover:border-white/[0.14] hover:bg-white/[0.05]"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenWorkspace(workspace.id)}
+                          className="min-w-0 flex-1 text-left"
+                        >
                           <div className="truncate text-[15px] font-semibold text-foreground">{workspace.title}</div>
                           <div className="mt-1 text-xs uppercase tracking-[0.24em] text-muted">
                             {workspace.is_default ? 'Default project' : 'Project'}
                           </div>
+                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenWorkspace(workspace.id)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-transparent text-muted transition hover:border-white/[0.08] hover:text-[color:var(--sf-accent)]"
+                            title="Open project"
+                          >
+                            <ArrowRight className="h-4 w-4 shrink-0" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteWorkspace(workspace.id, workspace.title)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-transparent text-muted transition hover:border-white/[0.08] hover:text-rose-300"
+                            title="Delete project"
+                          >
+                            <Trash2 className="h-4 w-4 shrink-0" />
+                          </button>
                         </div>
-                        <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-muted transition group-hover:text-[color:var(--sf-accent)]" />
                       </div>
                       <div className="mt-2.5 flex items-center gap-2 text-xs text-muted">
                         <Clock3 className="h-3.5 w-3.5" />
                         Updated {new Date(workspace.updated_at).toLocaleString('en-US', { dateStyle: 'medium' })}
                       </div>
-                    </button>
+                    </div>
                   ))}
               </div>
             ) : (
