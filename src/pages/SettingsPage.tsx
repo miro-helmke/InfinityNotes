@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { useI18n } from '@/lib/i18n';
+import { resolveAiModelOptions } from '@/lib/constants/ai-models';
 import { getLocalDbPath } from '@/lib/local-db';
 import { useAppConfigMutation, useAppConfigQuery, useProfileMutation, useProfileQuery } from '@/hooks/use-studyflow';
 import { usePreferencesStore } from '@/store/preferences-store';
@@ -62,6 +63,7 @@ export const SettingsPage = () => {
   const [geminiApiKey, setGeminiApiKey] = useState('');
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash-lite');
   const [orchestratorUrl, setOrchestratorUrl] = useState('http://localhost:8787');
+  const modelOptions = resolveAiModelOptions(geminiModel);
   const accentOptions: { label: string; value: AccentColor; swatch: string }[] = [
     { label: text.settings.accentOptions.green, value: 'green', swatch: '#26a170' },
     { label: text.settings.accentOptions.blue, value: 'blue', swatch: '#4d7aff' },
@@ -336,12 +338,20 @@ export const SettingsPage = () => {
 
               <label className="grid gap-2.5">
                 <span className={fieldLabelClass}>Gemini model</span>
-                <input
+                <select
                   value={geminiModel}
                   onChange={(event) => setGeminiModel(event.target.value)}
-                  placeholder="gemini-2.5-flash-lite"
                   className="sf-canvas-input h-12 rounded-[18px] px-4 text-sm"
-                />
+                >
+                  {modelOptions.map((option) => (
+                    <option
+                      key={option.value}
+                      value={option.value}
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               <div className="sf-canvas-panel-soft rounded-[22px] p-4 text-sm leading-6 text-muted">

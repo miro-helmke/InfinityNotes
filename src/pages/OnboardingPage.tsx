@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 
 import studyflowLogo from '@/assets/logo-trasnparent.png';
 import { useAppConfigMutation, useAppConfigQuery } from '@/hooks/use-studyflow';
+import { resolveAiModelOptions } from '@/lib/constants/ai-models';
 
 const normalizeOrchestratorUrl = (value: string) =>
   value
@@ -19,6 +20,7 @@ export const OnboardingPage = () => {
   const [orchestratorUrl, setOrchestratorUrl] = useState('http://localhost:8787');
   const [geminiApiKey, setGeminiApiKey] = useState('');
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash-lite');
+  const modelOptions = resolveAiModelOptions(geminiModel);
 
   useEffect(() => {
     if (!appConfigQuery.data) {
@@ -177,12 +179,20 @@ export const OnboardingPage = () => {
 
               <label className="grid gap-2">
                 <span className="text-[11px] uppercase tracking-[0.22em] text-muted">Gemini model</span>
-                <input
+                <select
                   value={geminiModel}
                   onChange={(event) => setGeminiModel(event.target.value)}
-                  placeholder="gemini-2.5-flash-lite"
                   className="sf-canvas-input h-12 rounded-[18px] px-4 text-sm"
-                />
+                >
+                  {modelOptions.map((option) => (
+                    <option
+                      key={option.value}
+                      value={option.value}
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               <div className="rounded-[18px] border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm leading-6 text-muted">
