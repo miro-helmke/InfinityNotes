@@ -626,6 +626,7 @@ export const CanvasWorkspace = () => {
     if (
       requestedWorkspaceId &&
       workspaceList.some((workspace) => workspace.id === requestedWorkspaceId) &&
+      (!activeWorkspaceId || !workspaceList.some((workspace) => workspace.id === activeWorkspaceId)) &&
       activeWorkspaceId !== requestedWorkspaceId
     ) {
       setActiveWorkspaceId(requestedWorkspaceId);
@@ -678,6 +679,14 @@ export const CanvasWorkspace = () => {
     nextSearchParams.set('project', activeWorkspaceId);
     setSearchParams(nextSearchParams, { replace: true });
   }, [activeWorkspaceId, requestedWorkspaceId, searchParams, setSearchParams]);
+
+  const handleSelectWorkspaceTab = (nextWorkspaceId: string) => {
+    setActiveWorkspaceId(nextWorkspaceId);
+
+    const nextSearchParams = new URLSearchParams(searchParams.toString());
+    nextSearchParams.set('project', nextWorkspaceId);
+    setSearchParams(nextSearchParams, { replace: true });
+  };
 
   useEffect(() => {
     setAnimateViewport(false);
@@ -3952,7 +3961,7 @@ export const CanvasWorkspace = () => {
           focusNodes([nodeId], 1.04);
         }}
         onSelectWorkspace={(nextWorkspaceId) => {
-          setActiveWorkspaceId(nextWorkspaceId);
+          handleSelectWorkspaceTab(nextWorkspaceId);
         }}
         onToggleCollapse={() => {
           setSidebarCollapsed((current) => !current);
