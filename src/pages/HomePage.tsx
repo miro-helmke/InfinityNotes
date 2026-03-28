@@ -1,5 +1,5 @@
 import { ArrowRight, Clock3, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -28,17 +28,28 @@ export const HomePage = () => {
   const workspacesQuery = useWorkspacesQuery();
   const workspaceMutations = useWorkspaceMutations();
   const [splashComplete, setSplashComplete] = useState(false);
+  const splashStartedAtRef = useRef(performance.now());
   const workspaces = useMemo(() => workspacesQuery.data ?? [], [workspacesQuery.data]);
+  const isLoading = authLoading || workspacesQuery.isLoading;
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setSplashComplete(true);
-    }, 1150);
+    const minimumSplashMs = 360;
+    let timeoutId: number | null = null;
+
+    if (!isLoading) {
+      const elapsedMs = performance.now() - splashStartedAtRef.current;
+      const remainingMs = Math.max(0, minimumSplashMs - elapsedMs);
+      timeoutId = window.setTimeout(() => {
+        setSplashComplete(true);
+      }, remainingMs);
+    }
 
     return () => {
-      window.clearTimeout(timeoutId);
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
     };
-  }, []);
+  }, [isLoading]);
 
   const latestWorkspace = useMemo(() => {
     return [...workspaces].sort((left, right) => {
@@ -76,9 +87,6 @@ export const HomePage = () => {
       toast.error(error instanceof Error ? error.message : 'The project could not be deleted.');
     }
   };
-
-  const isLoading = authLoading || workspacesQuery.isLoading;
-
   return (
     <div className="sf-canvas-shell relative h-screen overflow-hidden text-foreground">
       <div className="pointer-events-none absolute inset-0">

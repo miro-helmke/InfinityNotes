@@ -1,5 +1,7 @@
 mod db;
 
+use tauri::Manager;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app_state = db::create_app_state();
@@ -8,6 +10,14 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                let background = tauri::window::Color(8, 11, 16, 255);
+                let _ = window.set_background_color(Some(background));
+            }
+
+            Ok(())
+        })
         .manage(app_state)
         .invoke_handler(tauri::generate_handler![
             db::bootstrap_local_session,
