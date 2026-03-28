@@ -23,6 +23,7 @@ const defaultRuntimeConfig: AppConfig = {
   gemini_model: 'gemini-2.5-flash-lite',
   gemini_min_request_interval_ms: 12000,
   is_complete: false,
+  onboarding_seen: false,
   orchestrator_url: 'http://localhost:8787',
 };
 

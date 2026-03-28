@@ -121,6 +121,7 @@ export const SettingsPage = () => {
       await appConfigMutation.mutateAsync({
         gemini_api_key: geminiApiKey,
         gemini_model: geminiModel,
+        onboarding_seen: true,
         orchestrator_url: orchestratorUrl,
       });
       toast.success('AI setup saved.');

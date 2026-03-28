@@ -6,6 +6,12 @@ import { toast } from 'sonner';
 import studyflowLogo from '@/assets/logo-trasnparent.png';
 import { useAppConfigMutation, useAppConfigQuery } from '@/hooks/use-studyflow';
 
+const normalizeOrchestratorUrl = (value: string) =>
+  value
+    .trim()
+    .replace(/^(https?:\/\/localhost)(\d+)/i, '$1:$2')
+    .replace(/^(https?:\/\/127\.0\.0\.1)(\d+)/i, '$1:$2');
+
 export const OnboardingPage = () => {
   const navigate = useNavigate();
   const appConfigQuery = useAppConfigQuery();
@@ -25,8 +31,17 @@ export const OnboardingPage = () => {
   }, [appConfigQuery.data]);
 
   const handleSave = async () => {
-    if (!orchestratorUrl.trim() || !geminiApiKey.trim()) {
+    const normalizedOrchestratorUrl = normalizeOrchestratorUrl(orchestratorUrl);
+
+    if (!normalizedOrchestratorUrl || !geminiApiKey.trim()) {
       toast.error('Please add both the local orchestrator URL and your Gemini API key.');
+      return;
+    }
+
+    try {
+      new URL(normalizedOrchestratorUrl);
+    } catch {
+      toast.error('Please enter a valid local orchestrator URL.');
       return;
     }
 
@@ -34,12 +49,24 @@ export const OnboardingPage = () => {
       await appConfigMutation.mutateAsync({
         gemini_api_key: geminiApiKey,
         gemini_model: geminiModel,
-        orchestrator_url: orchestratorUrl,
+        onboarding_seen: true,
+        orchestrator_url: normalizedOrchestratorUrl,
       });
       toast.success('AI setup saved.');
       navigate('/');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'AI setup could not be saved.');
+    }
+  };
+
+  const handleSkip = async () => {
+    try {
+      await appConfigMutation.mutateAsync({
+        onboarding_seen: true,
+      });
+      navigate('/');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Onboarding could not be skipped.');
     }
   };
 
@@ -171,6 +198,15 @@ export const OnboardingPage = () => {
               >
                 <Save className="h-4 w-4 text-[color:var(--sf-accent)]" />
                 Save and continue
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleSkip()}
+                disabled={appConfigMutation.isPending}
+                className="inline-flex h-11 items-center justify-center rounded-[18px] border border-white/[0.08] bg-white/[0.03] px-4 text-sm font-medium text-muted transition hover:-translate-y-px hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Continue without AI for now
               </button>
             </div>
           </div>

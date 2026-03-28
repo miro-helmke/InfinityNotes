@@ -33,6 +33,7 @@ export interface LocalAppConfig {
   gemini_model: string;
   gemini_min_request_interval_ms: number;
   is_complete: boolean;
+  onboarding_seen: boolean;
   orchestrator_url: string;
 }
 
@@ -72,6 +73,7 @@ export const updateLocalAppConfig = (values: {
   gemini_api_key?: string;
   gemini_model?: string;
   gemini_min_request_interval_ms?: number;
+  onboarding_seen?: boolean;
   orchestrator_url?: string;
 }) => invokeLocalDb<LocalAppConfig>('appConfig.update', { values });
 

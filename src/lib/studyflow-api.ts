@@ -64,6 +64,7 @@ export const appConfigApi = {
     gemini_api_key?: string;
     gemini_model?: string;
     gemini_min_request_interval_ms?: number;
+    onboarding_seen?: boolean;
     orchestrator_url?: string;
   }) {
     return updateLocalAppConfig(values) as Promise<AppConfig>;

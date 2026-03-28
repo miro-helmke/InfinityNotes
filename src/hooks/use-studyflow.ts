@@ -252,6 +252,7 @@ export const useAppConfigMutation = () => {
       gemini_api_key?: string;
       gemini_model?: string;
       gemini_min_request_interval_ms?: number;
+      onboarding_seen?: boolean;
       orchestrator_url?: string;
     }) => appConfigApi.update(values),
     onSuccess: async (config: AppConfig) => {

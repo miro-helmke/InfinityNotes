@@ -18,7 +18,7 @@ const LandingPage = () => {
     return <div className="sf-canvas-shell min-h-screen" />;
   }
 
-  if (!appConfigQuery.data?.is_complete) {
+  if (!appConfigQuery.data?.is_complete && !appConfigQuery.data?.onboarding_seen) {
     return <OnboardingPage />;
   }
 

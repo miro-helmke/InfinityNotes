@@ -39,6 +39,7 @@ pub struct AppConfigRecord {
     pub gemini_model: String,
     pub gemini_min_request_interval_ms: i64,
     pub is_complete: bool,
+    pub onboarding_seen: bool,
     pub orchestrator_url: String,
 }
 
@@ -48,6 +49,7 @@ pub struct AppConfigUpdateValues {
     pub gemini_api_key: Option<String>,
     pub gemini_model: Option<String>,
     pub gemini_min_request_interval_ms: Option<i64>,
+    pub onboarding_seen: Option<bool>,
     pub orchestrator_url: Option<String>,
 }
 
@@ -856,6 +858,9 @@ fn read_app_config(connection: &Connection, db_path: &Path) -> AppResult<AppConf
         .or_else(|| env_entries.get("GEMINI_MIN_REQUEST_INTERVAL_MS").cloned())
         .and_then(|value| value.parse::<i64>().ok())
         .unwrap_or(12_000);
+    let onboarding_seen = get_meta(connection, "app_config.onboarding_seen")?
+        .map(|value| matches!(value.trim(), "1" | "true" | "yes"))
+        .unwrap_or(false);
     let is_complete = !orchestrator_url.trim().is_empty() && !gemini_api_key.trim().is_empty();
 
     Ok(AppConfigRecord {
@@ -864,6 +869,7 @@ fn read_app_config(connection: &Connection, db_path: &Path) -> AppResult<AppConf
         gemini_model,
         gemini_min_request_interval_ms,
         is_complete,
+        onboarding_seen,
         orchestrator_url,
     })
 }
@@ -893,6 +899,7 @@ fn update_app_config(
         .gemini_min_request_interval_ms
         .map(|value| value.max(1000))
         .unwrap_or(current.gemini_min_request_interval_ms);
+    let onboarding_seen = values.onboarding_seen.unwrap_or(current.onboarding_seen);
 
     set_meta(connection, "app_config.orchestrator_url", &orchestrator_url)?;
     set_meta(connection, "app_config.gemini_api_key", &gemini_api_key)?;
@@ -901,6 +908,11 @@ fn update_app_config(
         connection,
         "app_config.gemini_min_request_interval_ms",
         &gemini_min_request_interval_ms.to_string(),
+    )?;
+    set_meta(
+        connection,
+        "app_config.onboarding_seen",
+        if onboarding_seen { "1" } else { "0" },
     )?;
 
     let env_path = local_env_path(db_path);

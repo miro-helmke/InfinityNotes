@@ -222,6 +222,7 @@ export interface AppConfig {
   gemini_model: string;
   gemini_min_request_interval_ms: number;
   is_complete: boolean;
+  onboarding_seen: boolean;
   orchestrator_url: string;
 }
 
