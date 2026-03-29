@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 
 import { useI18n } from '@/lib/i18n';
 import { resolveAiModelOptions } from '@/lib/constants/ai-models';
-import { getLocalDbPath } from '@/lib/local-db';
+import { getLocalDbPath, openExternalUrl } from '@/lib/local-db';
 import { checkLocalOrchestratorHealth, ensureLocalOrchestratorReady } from '@/lib/orchestrator';
 import { useAppConfigMutation, useAppConfigQuery, useProfileMutation, useProfileQuery } from '@/hooks/use-studyflow';
 import { usePreferencesStore } from '@/store/preferences-store';
@@ -387,14 +387,13 @@ export const SettingsPage = () => {
                   placeholder="AIza..."
                   className="sf-canvas-input h-12 rounded-[18px] px-4 text-sm sf-allow-select"
                 />
-                <a
-                  href="https://aistudio.google.com/api-keys"
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() => void openExternalUrl('https://aistudio.google.com/api-keys')}
                   className="inline-flex w-fit items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-[color:var(--sf-accent)] transition hover:-translate-y-px hover:border-[color:var(--sf-accent)]/40 hover:bg-white/[0.05]"
                 >
                   Get your Gemini API key
-                </a>
+                </button>
               </label>
 
               <label className="grid gap-2.5">

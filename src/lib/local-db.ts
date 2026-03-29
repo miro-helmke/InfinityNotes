@@ -39,6 +39,8 @@ export const installLocalOrchestratorDependencies = () =>
   invoke<boolean>('install_local_orchestrator_dependencies');
 export const startLocalOrchestrator = (orchestratorUrl?: string) =>
   invoke<boolean>('start_local_orchestrator', { orchestratorUrl });
+export const openExternalUrl = (url: string) =>
+  invoke<boolean>('open_external_url', { url });
 
 export const invokeLocalDb = <T>(action: string, payload?: unknown) =>
   invoke<T>('local_db_execute', { action, payload });

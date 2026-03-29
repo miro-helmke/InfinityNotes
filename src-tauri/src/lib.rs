@@ -83,6 +83,36 @@ fn orchestrator_dependencies_installed(orchestrator_dir: &PathBuf) -> bool {
 }
 
 #[tauri::command]
+fn open_external_url(url: String) -> AppResult<bool> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return Err("The URL is empty.".to_string());
+    }
+
+    let mut command = if cfg!(target_os = "windows") {
+        let mut cmd = Command::new("cmd");
+        cmd.args(["/C", "start", "", trimmed]);
+        cmd
+    } else if cfg!(target_os = "macos") {
+        let mut cmd = Command::new("open");
+        cmd.arg(trimmed);
+        cmd
+    } else {
+        let mut cmd = Command::new("xdg-open");
+        cmd.arg(trimmed);
+        cmd
+    };
+
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| true)
+        .map_err(|error| format!("Could not open the external URL. {error}"))
+}
+
+#[tauri::command]
 fn install_local_orchestrator_dependencies() -> AppResult<bool> {
     let root_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -204,6 +234,7 @@ pub fn run() {
             db::get_local_db_path,
             db::local_db_execute,
             install_local_orchestrator_dependencies,
+            open_external_url,
             start_local_orchestrator
         ])
         .run(tauri::generate_context!())
