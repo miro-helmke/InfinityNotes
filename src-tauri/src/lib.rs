@@ -49,6 +49,90 @@ fn resolve_node_binary() -> Option<PathBuf> {
         .find(|candidate| candidate.exists() || candidate == &PathBuf::from("node"))
 }
 
+fn resolve_npm_binary() -> Option<PathBuf> {
+    let path_candidates = env::var_os("PATH")
+        .into_iter()
+        .flat_map(|paths| env::split_paths(&paths).collect::<Vec<_>>())
+        .flat_map(|directory| {
+            let mut candidates = vec![directory.join("npm")];
+            if cfg!(target_os = "windows") {
+                candidates.push(directory.join("npm.cmd"));
+                candidates.push(directory.join("npm.exe"));
+            }
+            candidates
+        });
+
+    let platform_candidates = [
+        PathBuf::from("/opt/homebrew/bin/npm"),
+        PathBuf::from("/usr/local/bin/npm"),
+        PathBuf::from("/opt/local/bin/npm"),
+        PathBuf::from("npm"),
+    ];
+
+    path_candidates
+        .chain(platform_candidates)
+        .find(|candidate| candidate.exists() || candidate == &PathBuf::from("npm"))
+}
+
+fn orchestrator_dependencies_installed(orchestrator_dir: &PathBuf) -> bool {
+    orchestrator_dir
+        .join("node_modules")
+        .join("better-sqlite3")
+        .join("package.json")
+        .exists()
+}
+
+#[tauri::command]
+fn install_local_orchestrator_dependencies() -> AppResult<bool> {
+    let root_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .ok_or_else(|| "Could not resolve the StudyFlow project root.".to_string())?
+        .to_path_buf();
+    let orchestrator_dir = root_dir.join("orchestrator");
+    let package_json_path = orchestrator_dir.join("package.json");
+
+    if !package_json_path.exists() {
+        return Err(format!(
+            "Could not find the orchestrator package at {}.",
+            package_json_path.to_string_lossy()
+        ));
+    }
+
+    if orchestrator_dependencies_installed(&orchestrator_dir) {
+        return Ok(true);
+    }
+
+    let npm_binary = resolve_npm_binary().ok_or_else(|| {
+        "Could not find npm. Install Node.js and make sure npm is available on this machine."
+            .to_string()
+    })?;
+
+    let status = Command::new(npm_binary)
+        .arg("install")
+        .current_dir(&orchestrator_dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|error| format!("Could not install the local AI service dependencies. {error}"))?;
+
+    if !status.success() {
+        return Err(
+            "The local AI service dependencies could not be installed. Check your Node.js/npm setup and try again."
+                .to_string(),
+        );
+    }
+
+    if !orchestrator_dependencies_installed(&orchestrator_dir) {
+        return Err(
+            "The local AI service dependencies did not finish installing correctly."
+                .to_string(),
+        );
+    }
+
+    Ok(true)
+}
+
 #[tauri::command]
 fn start_local_orchestrator(orchestrator_url: Option<String>) -> AppResult<bool> {
     let root_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -63,6 +147,13 @@ fn start_local_orchestrator(orchestrator_url: Option<String>) -> AppResult<bool>
             "Could not find the local orchestrator at {}.",
             server_path.to_string_lossy()
         ));
+    }
+
+    if !orchestrator_dependencies_installed(&orchestrator_dir) {
+        return Err(
+            "The local AI service dependencies are not installed yet. Install them first."
+                .to_string(),
+        );
     }
 
     let node_binary = resolve_node_binary().ok_or_else(|| {
@@ -113,6 +204,7 @@ pub fn run() {
             db::get_local_db_path,
             db::import_supabase_snapshot,
             db::local_db_execute,
+            install_local_orchestrator_dependencies,
             start_local_orchestrator
         ])
         .run(tauri::generate_context!())

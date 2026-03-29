@@ -1,4 +1,4 @@
-import { startLocalOrchestrator } from '@/lib/local-db';
+import { installLocalOrchestratorDependencies, startLocalOrchestrator } from '@/lib/local-db';
 
 const sleep = (ms: number) =>
   new Promise((resolve) => {
@@ -49,4 +49,17 @@ export const ensureLocalOrchestratorRunning = async (orchestratorUrl: string) =>
 
   await startLocalOrchestrator(orchestratorUrl);
   return waitForLocalOrchestrator(orchestratorUrl);
+};
+
+export const ensureLocalOrchestratorReady = async (orchestratorUrl: string) => {
+  if (await checkLocalOrchestratorHealth(orchestratorUrl)) {
+    return true;
+  }
+
+  await installLocalOrchestratorDependencies();
+  await startLocalOrchestrator(orchestratorUrl);
+  return waitForLocalOrchestrator(orchestratorUrl, {
+    attempts: 28,
+    delayMs: 400,
+  });
 };

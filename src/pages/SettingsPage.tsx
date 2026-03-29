@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import { useI18n } from '@/lib/i18n';
 import { resolveAiModelOptions } from '@/lib/constants/ai-models';
 import { getLocalDbPath } from '@/lib/local-db';
-import { checkLocalOrchestratorHealth, ensureLocalOrchestratorRunning } from '@/lib/orchestrator';
+import { checkLocalOrchestratorHealth, ensureLocalOrchestratorReady } from '@/lib/orchestrator';
 import { useAppConfigMutation, useAppConfigQuery, useProfileMutation, useProfileQuery } from '@/hooks/use-studyflow';
 import { usePreferencesStore } from '@/store/preferences-store';
 import type { AccentColor, AppThemeMode } from '@/types/domain';
@@ -166,18 +166,22 @@ export const SettingsPage = () => {
 
     setServiceStatus('starting');
     try {
-      const started = await ensureLocalOrchestratorRunning(orchestratorUrl.trim());
+      const started = await ensureLocalOrchestratorReady(orchestratorUrl.trim());
       if (!started) {
         setServiceStatus('offline');
-        toast.error('The local AI service could not be started.');
+        toast.error('The local AI service could not be installed or started.');
         return;
       }
 
       setServiceStatus('online');
-      toast.success('Local AI service is running.');
+      toast.success('Local AI service is installed and running.');
     } catch (error) {
       setServiceStatus('offline');
-      toast.error(error instanceof Error ? error.message : 'The local AI service could not be started.');
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'The local AI service could not be installed or started.',
+      );
     }
   };
 
@@ -423,7 +427,7 @@ export const SettingsPage = () => {
                   className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-foreground transition hover:-translate-y-px"
                 >
                   <Play className="h-4 w-4 text-[color:var(--sf-accent)]" />
-                  Start AI service
+                  Install or start AI service
                 </button>
 
                 <button

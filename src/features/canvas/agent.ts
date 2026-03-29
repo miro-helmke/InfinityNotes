@@ -1,5 +1,5 @@
 import { getLocalAppConfig } from '@/lib/local-db';
-import { ensureLocalOrchestratorRunning } from '@/lib/orchestrator';
+import { ensureLocalOrchestratorReady } from '@/lib/orchestrator';
 import type { AppConfig } from '@/types/domain';
 
 import type {
@@ -129,10 +129,10 @@ export const runCanvasAgent = async ({
   const orchestratorUrl = config.orchestrator_url?.trim();
 
   if (orchestratorUrl && config.is_complete) {
-    const isRunning = await ensureLocalOrchestratorRunning(orchestratorUrl);
+    const isRunning = await ensureLocalOrchestratorReady(orchestratorUrl);
     if (!isRunning) {
       throw new Error(
-        'The local AI service could not be reached. Start the orchestrator from onboarding or Settings and try again.',
+        'The local AI service could not be prepared. Open onboarding or Settings and try the AI setup again.',
       );
     }
 
@@ -158,10 +158,10 @@ export const runCanvasAgent = async ({
         method: 'POST',
       });
     } catch (error) {
-      const started = await ensureLocalOrchestratorRunning(orchestratorUrl);
+      const started = await ensureLocalOrchestratorReady(orchestratorUrl);
       if (!started) {
         throw new Error(
-          'The local AI service is not running yet. Start it from onboarding or Settings and try again.',
+          'The local AI service is not ready yet. Try the AI setup again from onboarding or Settings.',
         );
       }
 

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import studyflowLogo from '@/assets/logo-trasnparent.png';
 import { useAppConfigMutation, useAppConfigQuery } from '@/hooks/use-studyflow';
 import { resolveAiModelOptions } from '@/lib/constants/ai-models';
-import { checkLocalOrchestratorHealth, ensureLocalOrchestratorRunning } from '@/lib/orchestrator';
+import { checkLocalOrchestratorHealth, ensureLocalOrchestratorReady } from '@/lib/orchestrator';
 
 const normalizeOrchestratorUrl = (value: string) =>
   value
@@ -79,17 +79,20 @@ export const OnboardingPage = () => {
         onboarding_seen: true,
         orchestrator_url: normalizedOrchestratorUrl,
       });
+
+      let serviceReady = false;
       if (startServiceAfterSave) {
         setServiceStatus('starting');
-        const started = await ensureLocalOrchestratorRunning(normalizedOrchestratorUrl);
-        if (!started) {
+        serviceReady = await ensureLocalOrchestratorReady(normalizedOrchestratorUrl);
+        if (!serviceReady) {
           setServiceStatus('offline');
-          toast.error('AI setup was saved, but the local AI service could not be started.');
-          return;
+          toast.warning(
+            'AI setup was saved, but the local AI service could not be installed or started yet. You can still continue and retry from Settings.',
+          );
+        } else {
+          setServiceStatus('online');
+          toast.success('AI setup saved and local AI service is ready.');
         }
-
-        setServiceStatus('online');
-        toast.success('AI setup saved and local AI service started.');
       } else {
         toast.success('AI setup saved.');
       }
@@ -279,7 +282,7 @@ export const OnboardingPage = () => {
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-[18px] border border-[color:var(--sf-accent)] bg-[color:var(--sf-accent-soft)] px-4 text-sm font-semibold text-foreground transition hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Save className="h-4 w-4 text-[color:var(--sf-accent)]" />
-                Save and start AI service
+                Save, install, and start AI service
               </button>
 
               <button
