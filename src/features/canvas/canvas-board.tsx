@@ -142,6 +142,7 @@ export const CanvasBoard = ({
   const [measuredNodeSizes, setMeasuredNodeSizes] = useState<Record<string, MeasuredNodeGeometry>>({});
   const [selectionRect, setSelectionRect] = useState<null | { x: number; y: number; width: number; height: number }>(null);
   const dragStateRef = useRef<DragState | null>(null);
+  const suppressContextMenuRef = useRef(false);
 
   const selectedNodeIdSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
   const aiTouchedNodeIdSet = useMemo(() => new Set(aiTouchedNodeIds), [aiTouchedNodeIds]);
@@ -283,6 +284,11 @@ export const CanvasBoard = ({
       onContextMenu={(event) => {
         event.preventDefault();
 
+        if (event.ctrlKey || suppressContextMenuRef.current) {
+          suppressContextMenuRef.current = false;
+          return;
+        }
+
         const rect = boardRef.current?.getBoundingClientRect();
         if (!rect) {
           return;
@@ -309,7 +315,10 @@ export const CanvasBoard = ({
           return;
         }
 
-        if (event.ctrlKey) {
+        const modifierPressed = event.ctrlKey || event.metaKey;
+
+        if (modifierPressed) {
+          suppressContextMenuRef.current = event.ctrlKey;
           dragStateRef.current = {
             active: false,
             mode: 'select',
@@ -442,6 +451,7 @@ export const CanvasBoard = ({
           }
 
           setConnectionPreview(null);
+          suppressContextMenuRef.current = false;
           return;
         }
 
@@ -454,6 +464,7 @@ export const CanvasBoard = ({
         }
 
         setSelectionRect(null);
+        suppressContextMenuRef.current = false;
 
         if (dragStateRef.current) {
           dragStateRef.current = null;
@@ -469,6 +480,7 @@ export const CanvasBoard = ({
             event.currentTarget.releasePointerCapture(connectionPreview.pointerId);
           }
           setConnectionPreview(null);
+          suppressContextMenuRef.current = false;
           return;
         }
 
@@ -477,6 +489,7 @@ export const CanvasBoard = ({
         }
 
         setSelectionRect(null);
+        suppressContextMenuRef.current = false;
 
         if (dragStateRef.current) {
           dragStateRef.current = null;
