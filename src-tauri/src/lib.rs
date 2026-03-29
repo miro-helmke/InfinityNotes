@@ -40,13 +40,10 @@ fn start_local_orchestrator(orchestrator_url: Option<String>) -> AppResult<bool>
         ));
     }
 
-    let mut command = Command::new("npm");
+    let mut command = Command::new("node");
     command
-        .arg("--prefix")
-        .arg(&orchestrator_dir)
-        .arg("run")
-        .arg("start")
-        .current_dir(&root_dir)
+        .arg(&server_path)
+        .current_dir(&orchestrator_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -58,7 +55,11 @@ fn start_local_orchestrator(orchestrator_url: Option<String>) -> AppResult<bool>
     command
         .spawn()
         .map(|_| true)
-        .map_err(|error| format!("Could not start the local orchestrator. {error}"))
+        .map_err(|error| {
+            format!(
+                "Could not start the local orchestrator. Make sure Node.js is installed and available on this machine. {error}"
+            )
+        })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
