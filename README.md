@@ -1,12 +1,12 @@
-# StudyFlow
+# infinityNotes
 
-StudyFlow is a local-first desktop canvas for planning projects with notes, tasks, text blocks, collections, connections, and an optional Gemini-powered AI workspace assistant.
+infinityNotes is a local-first desktop canvas for planning projects with notes, tasks, text blocks, collections, connections, and an optional Gemini-powered AI workspace assistant.
 
 It runs as a Tauri desktop app with a React frontend, a local SQLite database, and a local Node.js orchestrator. There is no account wall, no required cloud backend, and no mandatory login flow.
 
-## What StudyFlow is
+## What infinityNotes is
 
-StudyFlow is built for people who want to:
+infinityNotes is built for people who want to:
 
 - sketch projects on an infinite canvas
 - organize ideas into notes, tasks, and collections
@@ -35,7 +35,7 @@ StudyFlow is built for people who want to:
 
 ## Architecture
 
-StudyFlow is now local-first.
+infinityNotes is now local-first.
 
 - The desktop app owns the data layer
 - The app stores its working state in a local SQLite database
@@ -46,7 +46,7 @@ The `supabase/` folder is kept only as historical reference from an older archit
 
 ## First-time user flow
 
-When a new user opens StudyFlow:
+When a new user opens infinityNotes:
 
 1. A short intro screen appears
 2. AI onboarding appears if local AI config is still missing
@@ -54,8 +54,8 @@ When a new user opens StudyFlow:
    - enter the local orchestrator URL
    - enter their Gemini API key
    - choose a Gemini model
-4. StudyFlow saves the config locally
-5. StudyFlow can install orchestrator dependencies and start the local AI service from inside the app
+4. infinityNotes saves the config locally
+5. infinityNotes can install orchestrator dependencies and start the local AI service from inside the app
 6. The user then lands on the home screen and can create or open projects
 
 If the user does not want AI yet, they can continue without it and still use the app normally.
@@ -90,15 +90,15 @@ Node.js should be installed in one of the normal locations, for example:
 - `/opt/homebrew/bin/node`
 - `/usr/local/bin/node`
 
-StudyFlow will try those common paths automatically when starting the orchestrator.
+infinityNotes will try those common paths automatically when starting the orchestrator.
 
 ## Quick start
 
 ### 1. Clone the repository
 
 ```bash
-git clone git@github.com:miro187/StudyFlow.git
-cd StudyFlow
+git clone git@github.com:miro187/StudyFlow.git InfinityNotes
+cd InfinityNotes
 ```
 
 ### 2. Install the root dependencies
@@ -208,18 +208,18 @@ npm run check
 
 ## Local data
 
-StudyFlow stores data locally in SQLite.
+infinityNotes stores data locally in SQLite.
 
 Typical database location:
 
-- Windows: `%APPDATA%\StudyFlow\studyflow.db`
-- macOS: `~/Library/Application Support/StudyFlow/studyflow.db`
-- Linux: `$XDG_DATA_HOME/StudyFlow/studyflow.db` or `~/.local/share/StudyFlow/studyflow.db`
+- Windows: `%APPDATA%\\InfinityNotes\\infinitynotes.db`
+- macOS: `~/Library/Application Support/InfinityNotes/infinitynotes.db`
+- Linux: `$XDG_DATA_HOME/InfinityNotes/infinitynotes.db` or `~/.local/share/InfinityNotes/infinitynotes.db`
 
 You can override the location with:
 
 ```env
-STUDYFLOW_DB_PATH=/custom/path/studyflow.db
+STUDYFLOW_DB_PATH=/custom/path/infinitynotes.db
 ```
 
 ## Project structure
@@ -234,7 +234,7 @@ supabase/        Archived history from the older backend approach
 
 ## Development notes
 
-- StudyFlow is desktop-first
+- infinityNotes is desktop-first
 - A local profile is bootstrapped automatically
 - Workspaces are effectively local projects
 - AI is optional
@@ -275,7 +275,7 @@ Install Node.js through:
 - the official installer, or
 - Homebrew
 
-StudyFlow checks common paths like:
+infinityNotes checks common paths like:
 
 - `/opt/homebrew/bin/node`
 - `/usr/local/bin/node`
@@ -288,7 +288,7 @@ Make sure:
 - your OS-specific Tauri prerequisites are installed
 - `npm install` was run in the repo root
 
-### I want to use StudyFlow without AI
+### I want to use infinityNotes without AI
 
 That is fully supported.
 
@@ -319,3 +319,4 @@ If you contribute:
 This project is licensed under the MIT License.
 
 See [LICENSE](./LICENSE).
+

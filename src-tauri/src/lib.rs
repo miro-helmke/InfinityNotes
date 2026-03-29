@@ -86,7 +86,7 @@ fn orchestrator_dependencies_installed(orchestrator_dir: &PathBuf) -> bool {
 fn install_local_orchestrator_dependencies() -> AppResult<bool> {
     let root_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .ok_or_else(|| "Could not resolve the StudyFlow project root.".to_string())?
+        .ok_or_else(|| "Could not resolve the infinityNotes project root.".to_string())?
         .to_path_buf();
     let orchestrator_dir = root_dir.join("orchestrator");
     let package_json_path = orchestrator_dir.join("package.json");
@@ -137,7 +137,7 @@ fn install_local_orchestrator_dependencies() -> AppResult<bool> {
 fn start_local_orchestrator(orchestrator_url: Option<String>) -> AppResult<bool> {
     let root_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .ok_or_else(|| "Could not resolve the StudyFlow project root.".to_string())?
+        .ok_or_else(|| "Could not resolve the infinityNotes project root.".to_string())?
         .to_path_buf();
     let orchestrator_dir = root_dir.join("orchestrator");
     let server_path = orchestrator_dir.join("server.mjs");
@@ -186,7 +186,7 @@ fn start_local_orchestrator(orchestrator_url: Option<String>) -> AppResult<bool>
 pub fn run() {
     let app_state = db::create_app_state();
     if let Err(error) = db::initialize_database(&app_state) {
-        panic!("failed to initialize local StudyFlow database: {error}");
+        panic!("failed to initialize local infinityNotes database: {error}");
     }
 
     tauri::Builder::default()
@@ -208,5 +208,5 @@ pub fn run() {
             start_local_orchestrator
         ])
         .run(tauri::generate_context!())
-        .expect("error while running StudyFlow");
+        .expect("error while running infinityNotes");
 }

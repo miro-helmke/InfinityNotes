@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import studyflowLogo from '@/assets/logo-trasnparent.png';
+import infinityNotesLogo from '@/assets/logo-trasnparent.png';
 import { useWorkspacesQuery, useWorkspaceMutations } from '@/hooks/use-canvas';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -117,13 +117,13 @@ export const HomePage = ({ skipSplash = false }: { skipSplash?: boolean }) => {
             <div className="absolute inset-0 rounded-[30px] border border-[color:var(--sf-border)]" />
             <div className="absolute inset-[-24px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.22),transparent_68%)] blur-2xl" />
             <img
-              src={studyflowLogo}
-              alt="StudyFlow"
+              src={infinityNotesLogo}
+              alt="infinityNotes"
               className="relative h-16 w-16 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.28)]"
             />
           </div>
           <div className="text-center">
-            <div className="text-[13px] uppercase tracking-[0.38em] text-muted">StudyFlow</div>
+            <div className="text-[13px] uppercase tracking-[0.38em] text-muted">infinityNotes</div>
             <div className="mt-2 text-sm text-muted">Preparing your local workspace...</div>
           </div>
         </div>
@@ -139,12 +139,12 @@ export const HomePage = ({ skipSplash = false }: { skipSplash?: boolean }) => {
             <div className="absolute inset-0 rounded-[16px] border border-[color:var(--sf-border)]" />
             <div className="absolute inset-[-14px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.18),transparent_70%)] blur-xl" />
             <img
-              src={studyflowLogo}
-              alt="StudyFlow"
+              src={infinityNotesLogo}
+              alt="infinityNotes"
               className="relative h-10 w-10 object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.26)]"
             />
           </div>
-          <div className="mt-4 text-[12px] font-medium uppercase tracking-[0.34em] text-muted">StudyFlow</div>
+          <div className="mt-4 text-[12px] font-medium uppercase tracking-[0.34em] text-muted">infinityNotes</div>
           <h1 className="mt-3 max-w-[580px] text-[2.7rem] font-semibold tracking-tight text-foreground md:text-[3.4rem] md:leading-[0.95]">
             Build clearly. Start fast.
           </h1>
@@ -199,7 +199,7 @@ export const HomePage = ({ skipSplash = false }: { skipSplash?: boolean }) => {
                 <p className="mt-1 text-[11px] text-muted">
                   {user?.user_metadata?.display_name
                     ? `${user.user_metadata.display_name}'s local projects`
-                    : 'Your local StudyFlow workspaces'}
+                    : 'Your local infinityNotes workspaces'}
                 </p>
               </div>
               <div className="text-[11px] text-muted">Sorted by recency</div>
@@ -265,7 +265,7 @@ export const HomePage = ({ skipSplash = false }: { skipSplash?: boolean }) => {
                     </div>
                     <div className="text-base font-semibold text-foreground">No projects yet</div>
                     <p className="mx-auto mt-2 max-w-[360px] text-sm leading-6 text-muted">
-                      Create your first StudyFlow project to open a new infinity canvas and start planning.
+                      Create your first infinityNotes project to open a new infinite canvas and start planning.
                     </p>
                     <button
                       type="button"
@@ -322,3 +322,4 @@ export const HomePage = ({ skipSplash = false }: { skipSplash?: boolean }) => {
     </div>
   );
 };
+

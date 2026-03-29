@@ -1,3 +1,4 @@
 fn main() {
-    studyflow_lib::run();
+    infinitynotes_lib::run();
 }
+

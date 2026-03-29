@@ -1,7 +1,7 @@
 {
-  "name": "studyflow-orchestrator",
+  "name": "infinitynotes-orchestrator",
   "private": true,
-  "description": "Local Gemini orchestrator for the StudyFlow desktop app.",
+  "description": "Local Gemini orchestrator for the infinityNotes desktop app.",
   "license": "MIT",
   "type": "module",
   "scripts": {

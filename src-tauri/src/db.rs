@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 const SCHEMA_SQL: &str = include_str!("../../local-db/schema.sql");
 const LOCAL_PROFILE_ID: &str = "00000000-0000-4000-8000-000000000001";
-const LOCAL_EMAIL: &str = "local@studyflow.app";
+const LOCAL_EMAIL: &str = "local@infinitynotes.app";
 const DEFAULT_WORKSPACE_TITLE: &str = "Research Canvas";
 const GENERAL_THREAD_TITLE: &str = "General";
 const DEFAULT_FOLDER_SPECS: [(&str, &str); 3] = [
@@ -739,7 +739,11 @@ fn default_data_dir() -> PathBuf {
         dirs::data_dir().unwrap_or_else(|| PathBuf::from("."))
     };
 
-    base_dir.join("StudyFlow").join("studyflow.db")
+    let legacy_path = base_dir.join("StudyFlow").join("studyflow.db");
+    if legacy_path.exists() {
+        return legacy_path;
+    }
+    base_dir.join("InfinityNotes").join("infinitynotes.db")
 }
 
 fn ensure_parent_directory(path: &Path) -> AppResult<()> {
@@ -829,7 +833,7 @@ fn parse_env_file(path: &Path) -> BTreeMap<String, String> {
 
 fn write_env_file(path: &Path, entries: &BTreeMap<String, String>) -> AppResult<()> {
     ensure_parent_directory(path)?;
-    let mut content = String::from("# StudyFlow local app configuration\n");
+    let mut content = String::from("# infinityNotes local app configuration\n");
     for (key, value) in entries {
         content.push_str(key);
         content.push('=');
@@ -1037,7 +1041,7 @@ fn insert_local_profile(connection: &Connection, profile_id: &str) -> AppResult<
                 LOCAL_EMAIL,
                 "local",
                 "Local User",
-                "studyflow-local",
+                "infinitynotes-local",
                 now
             ],
         )

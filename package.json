@@ -1,5 +1,5 @@
 {
-  "name": "studyflow",
+  "name": "infinitynotes",
   "private": true,
   "version": "0.1.0",
   "description": "Local-first Tauri canvas for notes, tasks, collections, and Gemini-assisted planning.",

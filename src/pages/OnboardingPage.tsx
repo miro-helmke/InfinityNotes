@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import studyflowLogo from '@/assets/logo-trasnparent.png';
+import infinityNotesLogo from '@/assets/logo-trasnparent.png';
 import { useAppConfigMutation, useAppConfigQuery } from '@/hooks/use-studyflow';
 import { resolveAiModelOptions } from '@/lib/constants/ai-models';
 import { checkLocalOrchestratorHealth, ensureLocalOrchestratorReady } from '@/lib/orchestrator';
@@ -151,8 +151,8 @@ export const OnboardingPage = () => {
               <div className="relative flex h-[4.25rem] w-[4.25rem] items-center justify-center rounded-[20px] border border-white/[0.1] bg-white/[0.04] shadow-[0_24px_80px_-36px_rgba(var(--color-accent),0.6)] backdrop-blur-2xl">
                 <div className="absolute inset-0 rounded-[20px] border border-[color:var(--sf-border)]" />
                 <img
-                  src={studyflowLogo}
-                  alt="StudyFlow"
+                  src={infinityNotesLogo}
+                  alt="infinityNotes"
                   className="relative h-11 w-11 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.28)]"
                 />
               </div>
@@ -161,10 +161,10 @@ export const OnboardingPage = () => {
                 First-time setup
               </div>
               <h1 className="mt-4 text-[2.2rem] font-semibold tracking-tight text-foreground md:text-[2.7rem] md:leading-[0.98]">
-                Connect StudyFlow to your local Gemini setup.
+                Connect infinityNotes to your local Gemini setup.
               </h1>
               <p className="mt-3 max-w-[440px] text-sm leading-6 text-muted">
-                Add the local orchestrator URL and your Gemini API key once. StudyFlow will keep the
+                Add the local orchestrator URL and your Gemini API key once. infinityNotes will keep the
                 setup locally and reuse it across the app.
               </p>
             </div>

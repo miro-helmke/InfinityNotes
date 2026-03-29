@@ -1,4 +1,4 @@
-import studyflowLogo from '@/assets/logo-trasnparent.png';
+import infinityNotesLogo from '@/assets/logo-trasnparent.png';
 
 export const LandingIntroPage = () => (
   <div className="sf-canvas-shell relative min-h-screen overflow-hidden text-foreground">
@@ -20,13 +20,13 @@ export const LandingIntroPage = () => (
           <div className="absolute inset-0 rounded-[30px] border border-[color:var(--sf-border)]" />
           <div className="absolute inset-[-24px] rounded-full bg-[radial-gradient(circle,rgba(var(--color-accent),0.22),transparent_68%)] blur-2xl" />
           <img
-            src={studyflowLogo}
-            alt="StudyFlow"
+            src={infinityNotesLogo}
+            alt="infinityNotes"
             className="relative h-16 w-16 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.28)]"
           />
         </div>
         <div className="text-center">
-          <div className="text-[13px] uppercase tracking-[0.38em] text-muted">StudyFlow</div>
+          <div className="text-[13px] uppercase tracking-[0.38em] text-muted">infinityNotes</div>
           <div className="mt-2 text-sm text-muted">Preparing your local workspace...</div>
         </div>
       </div>

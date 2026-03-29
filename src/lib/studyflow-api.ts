@@ -25,7 +25,7 @@ type ProfileUpdate = Pick<Profile, 'display_name' | 'username' | 'active_theme'>
 export const authApi = {
   async signIn(...args: [string, string]) {
     void args;
-    throw new Error('StudyFlow runs locally. Sign-in is not required.');
+    throw new Error('infinityNotes runs locally. Sign-in is not required.');
   },
 
   async signUp(
@@ -37,7 +37,7 @@ export const authApi = {
     }]
   ) {
     void args;
-    throw new Error('StudyFlow runs locally. Sign-up is not required.');
+    throw new Error('infinityNotes runs locally. Sign-up is not required.');
   },
 
   async signOut() {

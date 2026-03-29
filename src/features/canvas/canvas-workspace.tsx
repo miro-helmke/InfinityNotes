@@ -143,8 +143,10 @@ const INITIAL_VIEWPORT: CanvasViewport = {
 };
 const AI_STEP_DELAY_MS = 180;
 const AI_HIGHLIGHT_CLEAR_DELAY_MS = 900;
-const AUTO_CONNECT_STORAGE_KEY = 'studyflow.canvas.autoConnect';
-const ALLOWED_NODE_TYPES_STORAGE_KEY = 'studyflow.canvas.allowedNodeTypes';
+const AUTO_CONNECT_STORAGE_KEY = 'infinitynotes.canvas.autoConnect';
+const LEGACY_AUTO_CONNECT_STORAGE_KEY = 'studyflow.canvas.autoConnect';
+const ALLOWED_NODE_TYPES_STORAGE_KEY = 'infinitynotes.canvas.allowedNodeTypes';
+const LEGACY_ALLOWED_NODE_TYPES_STORAGE_KEY = 'studyflow.canvas.allowedNodeTypes';
 
 const VIEWPORT_TRANSITION_MS = 520;
 const DEFAULT_FOLDER_COLORS = ['#3559f6', '#2aa889', '#d97706', '#7c3aed', '#e11d48'];
@@ -458,7 +460,8 @@ const getViewportCenterSpawn = (viewport: CanvasViewport, index: number) => {
   };
 };
 
-const workspaceStorageKey = (userId: string) => `studyflow:active-canvas-workspace:${userId}`;
+const workspaceStorageKey = (userId: string) => `infinitynotes:active-canvas-workspace:${userId}`;
+const legacyWorkspaceStorageKey = (userId: string) => `studyflow:active-canvas-workspace:${userId}`;
 
 export const CanvasWorkspace = () => {
   const navigate = useNavigate();
@@ -501,7 +504,7 @@ export const CanvasWorkspace = () => {
       return true;
     }
 
-    const saved = window.localStorage.getItem(AUTO_CONNECT_STORAGE_KEY);
+    const saved = window.localStorage.getItem(AUTO_CONNECT_STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_AUTO_CONNECT_STORAGE_KEY);
     return saved === null ? true : saved === 'true';
   });
   const [allowedNodeTypes, setAllowedNodeTypes] = useState<CanvasAllowedNodeType[]>(() => {
@@ -509,7 +512,7 @@ export const CanvasWorkspace = () => {
       return DEFAULT_ALLOWED_NODE_TYPES;
     }
 
-    const saved = window.localStorage.getItem(ALLOWED_NODE_TYPES_STORAGE_KEY);
+    const saved = window.localStorage.getItem(ALLOWED_NODE_TYPES_STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_ALLOWED_NODE_TYPES_STORAGE_KEY);
     if (!saved) {
       return DEFAULT_ALLOWED_NODE_TYPES;
     }
@@ -644,7 +647,7 @@ export const CanvasWorkspace = () => {
       return;
     }
 
-    const storedWorkspaceId = window.localStorage.getItem(workspaceStorageKey(user.id));
+    const storedWorkspaceId = window.localStorage.getItem(workspaceStorageKey(user.id)) ?? window.localStorage.getItem(legacyWorkspaceStorageKey(user.id));
     if (storedWorkspaceId && workspaceList.some((workspace) => workspace.id === storedWorkspaceId)) {
       setActiveWorkspaceId(storedWorkspaceId);
       return;
@@ -4090,3 +4093,5 @@ export const CanvasWorkspace = () => {
     </div>
   );
 };
+
+

@@ -189,7 +189,7 @@ export const CanvasFilesystemPanel = ({
   };
 
   const handleNodeDragStart = (event: DragEvent<HTMLButtonElement>, nodeId: string) => {
-    event.dataTransfer.setData('application/studyflow-node-id', nodeId);
+    event.dataTransfer.setData('application/infinitynotes-node-id', nodeId);
     event.dataTransfer.effectAllowed = 'move';
     setDraggingNodeId(nodeId);
   };
@@ -198,7 +198,7 @@ export const CanvasFilesystemPanel = ({
     event: DragEvent<HTMLDivElement>,
     collectionId: string,
   ) => {
-    const draggedNode = event.dataTransfer.getData('application/studyflow-node-id');
+    const draggedNode = event.dataTransfer.getData('application/infinitynotes-node-id') || event.dataTransfer.getData('application/studyflow-node-id');
     if (!draggedNode) {
       return;
     }
@@ -209,7 +209,7 @@ export const CanvasFilesystemPanel = ({
   };
 
   const handleCollectionDrop = (event: DragEvent<HTMLDivElement>, collectionId: string) => {
-    const draggedNode = event.dataTransfer.getData('application/studyflow-node-id');
+    const draggedNode = event.dataTransfer.getData('application/infinitynotes-node-id') || event.dataTransfer.getData('application/studyflow-node-id');
     if (!draggedNode) {
       return;
     }

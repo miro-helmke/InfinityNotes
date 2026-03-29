@@ -1,13 +1,13 @@
 [package]
-name = "studyflow"
+name = "infinitynotes"
 version = "0.1.0"
-description = "StudyFlow desktop workspace"
+description = "infinityNotes desktop workspace"
 authors = ["miro187"]
 license = "MIT"
 edition = "2021"
 
 [lib]
-name = "studyflow_lib"
+name = "infinitynotes_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

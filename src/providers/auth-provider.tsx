@@ -40,11 +40,11 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
       isReady: true,
       session,
       signIn: async () => {
-        throw new Error('StudyFlow runs locally. Sign-in is not required.');
+        throw new Error('infinityNotes runs locally. Sign-in is not required.');
       },
       signOut: async () => {},
       signUp: async () => {
-        throw new Error('StudyFlow runs locally. Sign-up is not required.');
+        throw new Error('infinityNotes runs locally. Sign-up is not required.');
       },
       user,
     }),

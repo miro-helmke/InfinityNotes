@@ -31,19 +31,19 @@ const englishTranslations = {
     appearanceTitle: 'Appearance',
     dbDescription: 'Projects, canvas, notes, tasks and chat are stored locally as SQLite.',
     dbLocalNote:
-      'StudyFlow runs locally as an open-source desktop app. Cloud import, email and account setup were removed from settings.',
+      'infinityNotes runs locally as an open-source desktop app. Cloud import, email and account setup were removed from settings.',
     dbPath: 'Storage path',
     dbTitle: 'Local database',
     displayName: 'Display name',
-    displayNamePlaceholder: 'StudyFlow',
+    displayNamePlaceholder: 'infinityNotes',
     instantApply:
-      'Changes to theme mode and accent apply immediately. StudyFlow stays local, offline-first and usable without any account requirement.',
-    languageDescription: 'StudyFlow currently uses an English-only interface.',
+      'Changes to theme mode and accent apply immediately. infinityNotes stays local, offline-first and usable without any account requirement.',
+    languageDescription: 'infinityNotes currently uses an English-only interface.',
     loadingPath: 'Loading...',
     localProfileDescription:
-      'StudyFlow runs locally on your computer. No sign-in, no email and no cloud requirement.',
+      'infinityNotes runs locally on your computer. No sign-in, no email and no cloud requirement.',
     localProfileHint:
-      'This name is optional and only visible locally. If you leave it empty, StudyFlow uses the default local app name.',
+      'This name is optional and only visible locally. If you leave it empty, infinityNotes uses the default local app name.',
     localProfileTitle: 'Local profile',
     saveName: 'Save name',
     savedName: 'Local name saved.',

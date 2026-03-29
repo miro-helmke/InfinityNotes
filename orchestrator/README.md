@@ -1,6 +1,6 @@
-# StudyFlow Orchestrator
+# infinityNotes Orchestrator
 
-This is the local Node.js service that powers the StudyFlow AI assistant.
+This is the local Node.js service that powers the infinityNotes AI assistant.
 
 It reads and writes directly to the same local SQLite database used by the Tauri app. There is no Supabase auth, no bearer token, and no cloud session requirement.
 

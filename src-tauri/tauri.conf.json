@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "StudyFlow",
+  "productName": "infinityNotes",
   "version": "0.1.0",
-  "identifier": "com.studyflow.desktop",
+  "identifier": "com.infinitynotes.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "StudyFlow",
+        "title": "infinityNotes",
         "width": 1440,
         "height": 960,
         "minWidth": 1180,

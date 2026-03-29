@@ -61,7 +61,7 @@ const DEFAULT_GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? '';
 const DEFAULT_GEMINI_MODEL =
   (process.env.GEMINI_MODEL ?? 'gemini-2.5-flash-lite').trim() || 'gemini-2.5-flash-lite';
 const LOCAL_PROFILE_ID = '00000000-0000-4000-8000-000000000001';
-const LOCAL_EMAIL = 'local@studyflow.app';
+const LOCAL_EMAIL = 'local@infinitynotes.app';
 const DEFAULT_WORKSPACE_TITLE = 'Research Canvas';
 const GENERAL_THREAD_TITLE = 'General';
 const DEFAULT_FOLDER_SPECS = [
@@ -76,24 +76,22 @@ const resolveLocalDbPath = () => {
   if (override) {
     return override;
   }
-
+  let legacyPath;
+  let nextPath;
   if (process.platform === 'linux') {
     const baseDir = process.env.XDG_DATA_HOME?.trim() || resolve(process.env.HOME ?? '.', '.local', 'share');
-    return resolve(baseDir, 'StudyFlow', 'studyflow.db');
+    legacyPath = resolve(baseDir, 'StudyFlow', 'studyflow.db');
+    nextPath = resolve(baseDir, 'InfinityNotes', 'infinitynotes.db');
+  } else if (process.platform === 'darwin') {
+    const baseDir = process.env.HOME ?? '.';
+    legacyPath = resolve(baseDir, 'Library', 'Application Support', 'StudyFlow', 'studyflow.db');
+    nextPath = resolve(baseDir, 'Library', 'Application Support', 'InfinityNotes', 'infinitynotes.db');
+  } else {
+    const baseDir = process.env.APPDATA?.trim() || process.env.LOCALAPPDATA?.trim() || rootDirectory;
+    legacyPath = resolve(baseDir, 'StudyFlow', 'studyflow.db');
+    nextPath = resolve(baseDir, 'InfinityNotes', 'infinitynotes.db');
   }
-
-  if (process.platform === 'darwin') {
-    return resolve(
-      process.env.HOME ?? '.',
-      'Library',
-      'Application Support',
-      'StudyFlow',
-      'studyflow.db',
-    );
-  }
-
-  const baseDir = process.env.APPDATA?.trim() || process.env.LOCALAPPDATA?.trim() || rootDirectory;
-  return resolve(baseDir, 'StudyFlow', 'studyflow.db');
+  return existsSync(legacyPath) ? legacyPath : nextPath;
 };
 
 const LOCAL_DB_PATH = resolveLocalDbPath();
@@ -512,7 +510,7 @@ const insertLocalProfile = (db, profileId) => {
       id, email, username, display_name, avatar_seed, points_balance, current_streak,
       longest_streak, active_theme, theme_mode, accent_color, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, 0, 0, 0, 'default', 'system', '#4f8cff', ?, ?)
-  `).run(profileId, LOCAL_EMAIL, 'local', 'Local User', 'studyflow-local', now, now);
+  `).run(profileId, LOCAL_EMAIL, 'local', 'Local User', 'infinitynotes-local', now, now);
 };
 
 const getActiveProfileId = (db) => {
@@ -2793,7 +2791,7 @@ const toolCallToPlaybackSteps = (toolCall) => {
 
 const buildModelInstructionText = ({ allowedNodeTypes, contextText }) =>
   [
-    'You are the StudyFlow project copilot.',
+    'You are the infinityNotes project copilot.',
     'You receive enough project context up front and must respond with one JSON object matching the response schema.',
     'Return only valid JSON. Do not wrap it in markdown fences or add any explanatory text.',
     'There will be no second model call, so decide everything in this one response.',
@@ -3345,6 +3343,6 @@ const server = createServer(async (request, response) => {
 server.listen(PORT, () => {
   const db = getDatabase();
   rebuildAllFts(db);
-  console.log(`StudyFlow orchestrator listening on http://localhost:${PORT}`);
-  console.log(`Using local StudyFlow DB: ${LOCAL_DB_PATH}`);
+  console.log(`infinityNotes orchestrator listening on http://localhost:${PORT}`);
+  console.log(`Using local infinityNotes DB: ${LOCAL_DB_PATH}`);
 });

@@ -29,7 +29,7 @@ export const usePreferencesStore = create<PreferencesState>()(
       setThemeMode: (themeMode) => set({ themeMode }),
     }),
     {
-      name: 'studyflow-preferences',
+      name: 'infinitynotes-preferences',
       storage: createJSONStorage(() => localStorage),
       version: 2,
       migrate: (persistedState) => {
