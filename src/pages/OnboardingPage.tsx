@@ -1,4 +1,4 @@
-import { Bot, Cable, KeyRound, Play, Save, Sparkles } from 'lucide-react';
+import { Bot, Cable, KeyRound, Save, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -57,7 +57,7 @@ export const OnboardingPage = () => {
     };
   }, [orchestratorUrl]);
 
-  const handleSave = async () => {
+  const handleSave = async (startServiceAfterSave = true) => {
     const normalizedOrchestratorUrl = normalizeOrchestratorUrl(orchestratorUrl);
 
     if (!normalizedOrchestratorUrl || !geminiApiKey.trim()) {
@@ -79,7 +79,21 @@ export const OnboardingPage = () => {
         onboarding_seen: true,
         orchestrator_url: normalizedOrchestratorUrl,
       });
-      toast.success('AI setup saved.');
+      if (startServiceAfterSave) {
+        setServiceStatus('starting');
+        const started = await ensureLocalOrchestratorRunning(normalizedOrchestratorUrl);
+        if (!started) {
+          setServiceStatus('offline');
+          toast.error('AI setup was saved, but the local AI service could not be started.');
+          return;
+        }
+
+        setServiceStatus('online');
+        toast.success('AI setup saved and local AI service started.');
+      } else {
+        toast.success('AI setup saved.');
+      }
+
       navigate('/', {
         replace: true,
         state: {
@@ -88,6 +102,7 @@ export const OnboardingPage = () => {
         },
       });
     } catch (error) {
+      setServiceStatus('offline');
       toast.error(error instanceof Error ? error.message : 'AI setup could not be saved.');
     }
   };
@@ -106,30 +121,6 @@ export const OnboardingPage = () => {
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Onboarding could not be skipped.');
-    }
-  };
-
-  const handleStartService = async () => {
-    const normalizedOrchestratorUrl = normalizeOrchestratorUrl(orchestratorUrl);
-    if (!normalizedOrchestratorUrl) {
-      toast.error('Please add a valid local orchestrator URL first.');
-      return;
-    }
-
-    setServiceStatus('starting');
-    try {
-      const started = await ensureLocalOrchestratorRunning(normalizedOrchestratorUrl);
-      if (!started) {
-        setServiceStatus('offline');
-        toast.error('The local AI service could not be started.');
-        return;
-      }
-
-      setServiceStatus('online');
-      toast.success('Local AI service is running.');
-    } catch (error) {
-      setServiceStatus('offline');
-      toast.error(error instanceof Error ? error.message : 'The local AI service could not be started.');
     }
   };
 
@@ -261,6 +252,10 @@ export const OnboardingPage = () => {
                 here once and review the setup later in Settings.
               </div>
 
+              <div className="rounded-[18px] border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm leading-6 text-muted">
+                Start the local AI service after saving this setup so the prompt bar can use Gemini immediately.
+              </div>
+
               <div className="flex items-center justify-between gap-3 rounded-[18px] border border-white/[0.08] bg-white/[0.03] px-4 py-3">
                 <div className="text-sm text-muted">
                   Service status:{' '}
@@ -274,25 +269,17 @@ export const OnboardingPage = () => {
                           : 'Offline'}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleStartService()}
-                  disabled={serviceStatus === 'starting'}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-[14px] border border-white/[0.08] bg-white/[0.05] px-3 text-sm font-medium text-foreground transition hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <Play className="h-4 w-4 text-[color:var(--sf-accent)]" />
-                  Start AI service
-                </button>
+                <span className="text-xs uppercase tracking-[0.18em] text-muted">Required for AI</span>
               </div>
 
               <button
                 type="button"
-                onClick={() => void handleSave()}
-                disabled={isLoading || appConfigMutation.isPending}
+                onClick={() => void handleSave(true)}
+                disabled={isLoading || appConfigMutation.isPending || serviceStatus === 'starting'}
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-[18px] border border-[color:var(--sf-accent)] bg-[color:var(--sf-accent-soft)] px-4 text-sm font-semibold text-foreground transition hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Save className="h-4 w-4 text-[color:var(--sf-accent)]" />
-                Save and continue
+                Save and start AI service
               </button>
 
               <button

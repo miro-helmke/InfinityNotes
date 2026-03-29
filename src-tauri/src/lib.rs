@@ -1,6 +1,7 @@
 mod db;
 
 use std::{
+    env,
     path::PathBuf,
     process::{Command, Stdio},
 };
@@ -24,6 +25,30 @@ fn parse_port_from_orchestrator_url(url: Option<&str>) -> Option<String> {
     Some(port.to_string())
 }
 
+fn resolve_node_binary() -> Option<PathBuf> {
+    let path_candidates = env::var_os("PATH")
+        .into_iter()
+        .flat_map(|paths| env::split_paths(&paths).collect::<Vec<_>>())
+        .flat_map(|directory| {
+            let mut candidates = vec![directory.join("node")];
+            if cfg!(target_os = "windows") {
+                candidates.push(directory.join("node.exe"));
+            }
+            candidates
+        });
+
+    let platform_candidates = [
+        PathBuf::from("/opt/homebrew/bin/node"),
+        PathBuf::from("/usr/local/bin/node"),
+        PathBuf::from("/opt/local/bin/node"),
+        PathBuf::from("node"),
+    ];
+
+    path_candidates
+        .chain(platform_candidates)
+        .find(|candidate| candidate.exists() || candidate == &PathBuf::from("node"))
+}
+
 #[tauri::command]
 fn start_local_orchestrator(orchestrator_url: Option<String>) -> AppResult<bool> {
     let root_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -40,7 +65,11 @@ fn start_local_orchestrator(orchestrator_url: Option<String>) -> AppResult<bool>
         ));
     }
 
-    let mut command = Command::new("node");
+    let node_binary = resolve_node_binary().ok_or_else(|| {
+        "Could not find a Node.js binary. Install Node.js and make sure `node` is available, or on macOS install it through Homebrew or the official installer.".to_string()
+    })?;
+
+    let mut command = Command::new(node_binary);
     command
         .arg(&server_path)
         .current_dir(&orchestrator_dir)
