@@ -230,6 +230,14 @@ export const OnboardingPage = () => {
                   placeholder="AIza..."
                   className="sf-canvas-input h-12 rounded-[18px] px-4 text-sm sf-allow-select"
                 />
+                <a
+                  href="https://aistudio.google.com/api-keys"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex w-fit items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs font-medium text-[color:var(--sf-accent)] transition hover:-translate-y-px hover:border-[color:var(--sf-accent)]/40 hover:bg-white/[0.05]"
+                >
+                  Get your Gemini API key
+                </a>
               </label>
 
               <label className="grid gap-2">
@@ -300,3 +308,4 @@ export const OnboardingPage = () => {
     </div>
   );
 };
+

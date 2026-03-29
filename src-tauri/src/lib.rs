@@ -202,7 +202,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             db::bootstrap_local_session,
             db::get_local_db_path,
-            db::import_supabase_snapshot,
             db::local_db_execute,
             install_local_orchestrator_dependencies,
             start_local_orchestrator

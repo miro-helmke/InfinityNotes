@@ -21,12 +21,6 @@ export interface LocalBootstrapSessionResponse {
   user: LocalAuthUser;
 }
 
-export interface ImportReport {
-  active_profile_id: string;
-  db_path: string;
-  imported_counts: Record<string, number>;
-}
-
 export interface LocalAppConfig {
   env_path: string;
   gemini_api_key: string;
@@ -35,28 +29,6 @@ export interface LocalAppConfig {
   is_complete: boolean;
   onboarding_seen: boolean;
   orchestrator_url: string;
-}
-
-export interface SupabaseImportSnapshot {
-  activities?: unknown[];
-  canvas_connections?: unknown[];
-  canvas_items?: unknown[];
-  chat_context_pins?: unknown[];
-  chat_messages?: unknown[];
-  chat_threads?: unknown[];
-  folders?: unknown[];
-  friendships?: unknown[];
-  migration_warnings?: unknown[];
-  notes?: unknown[];
-  notifications?: unknown[];
-  point_events?: unknown[];
-  profiles?: unknown[];
-  project_memories?: unknown[];
-  project_overviews?: unknown[];
-  prompts?: unknown[];
-  shared_items?: unknown[];
-  tasks?: unknown[];
-  workspaces?: unknown[];
 }
 
 export const bootstrapLocalSession = () =>
@@ -81,5 +53,3 @@ export const updateLocalAppConfig = (values: {
   orchestrator_url?: string;
 }) => invokeLocalDb<LocalAppConfig>('appConfig.update', { values });
 
-export const importSupabaseSnapshot = (snapshot: SupabaseImportSnapshot) =>
-  invoke<ImportReport>('import_supabase_snapshot', { snapshot });

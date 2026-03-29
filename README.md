@@ -40,9 +40,8 @@ infinityNotes is now local-first.
 - The desktop app owns the data layer
 - The app stores its working state in a local SQLite database
 - The Gemini orchestrator reads and writes against that same local database
-- Supabase is no longer part of the normal runtime path
+- Supabase is no longer part of the runtime or repository structure
 
-The `supabase/` folder is kept only as historical reference from an older architecture and is not required to run the app.
 
 ## First-time user flow
 
@@ -229,7 +228,6 @@ src/             React app, canvas UI, home screen, onboarding, settings
 src-tauri/       Tauri shell, Rust commands, SQLite bridge, desktop icons
 local-db/        SQLite schema
 orchestrator/    Local Gemini orchestration service
-supabase/        Archived history from the older backend approach
 ```
 
 ## Development notes

@@ -2958,7 +2958,7 @@ const normalizeHistoryForPrompt = (history) =>
     .filter((entry) => entry.role === 'user')
     .filter((entry) => {
       const content = entry.content.trim().toLowerCase();
-      return !content.startsWith('supabase request failed:') && !content.startsWith('gemini request failed:');
+      return !content.startsWith('gemini request failed:');
     })
     .slice(-3);
 
