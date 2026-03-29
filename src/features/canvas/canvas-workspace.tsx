@@ -86,6 +86,13 @@ type CanvasNodeHistorySnapshot = {
   y: number;
 };
 
+type CanvasConnectionHistorySnapshot = {
+  connectionId: string;
+  label: string | null;
+  sourceHistoryId: string;
+  targetHistoryId: string;
+};
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -925,6 +932,27 @@ export const CanvasWorkspace = () => {
   }, [canvasItems, foldersById, notesById, positionDrafts, tasksById]);
 
   const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+
+  const workspaceIdRef = useRef(workspaceId);
+  const canvasItemsRef = useRef(canvasItems);
+  const foldersRef = useRef(folders);
+  const notesByIdRef = useRef(notesById);
+  const tasksByIdRef = useRef(tasksById);
+  const connectionsRef = useRef(connections);
+  const defaultFolderIdRef = useRef(defaultFolderId);
+  const nodesByIdRef = useRef(nodesById);
+  const positionDraftsRef = useRef(positionDrafts);
+
+  workspaceIdRef.current = workspaceId;
+  canvasItemsRef.current = canvasItems;
+  foldersRef.current = folders;
+  notesByIdRef.current = notesById;
+  tasksByIdRef.current = tasksById;
+  connectionsRef.current = connections;
+  defaultFolderIdRef.current = defaultFolderId;
+  nodesByIdRef.current = nodesById;
+  positionDraftsRef.current = positionDrafts;
+
   const mentionableNodes = useMemo<CanvasMentionableNode[]>(
     () =>
       nodes.map((node) => ({
@@ -960,8 +988,14 @@ export const CanvasWorkspace = () => {
   const getCanvasIdForHistory = (historyId: string) => canvasIdByHistoryIdRef.current[historyId] ?? null;
 
   const buildNodeHistorySnapshot = (canvasId: string): CanvasNodeHistorySnapshot | null => {
-    const node = nodesById.get(canvasId);
-    const canvasItem = canvasItems.find((item) => item.id === canvasId);
+    const currentNodesById = nodesByIdRef.current;
+    const currentCanvasItems = canvasItemsRef.current;
+    const currentNotesById = notesByIdRef.current;
+    const currentTasksById = tasksByIdRef.current;
+    const currentDefaultFolderId = defaultFolderIdRef.current;
+
+    const node = currentNodesById.get(canvasId);
+    const canvasItem = currentCanvasItems.find((item) => item.id === canvasId);
     if (!node || !canvasItem) {
       return null;
     }
@@ -969,7 +1003,7 @@ export const CanvasWorkspace = () => {
     const historyId = ensureHistoryId(canvasId);
 
     if (node.kind === 'note') {
-      const note = notesById.get(node.entityId);
+      const note = currentNotesById.get(node.entityId);
       return {
         content: node.content,
         height: node.height ?? canvasItem.height,
@@ -977,7 +1011,7 @@ export const CanvasWorkspace = () => {
         kind: node.kind,
         meta: cloneCanvasMeta(canvasItem.meta),
         noteData: {
-          folder_id: note?.folder_id ?? readMetaString(canvasItem.meta, 'folder_id') ?? defaultFolderId ?? '',
+          folder_id: note?.folder_id ?? readMetaString(canvasItem.meta, 'folder_id') ?? currentDefaultFolderId ?? '',
           is_pinned: note?.is_pinned ?? false,
           tags: [...(note?.tags ?? [])],
         },
@@ -989,7 +1023,7 @@ export const CanvasWorkspace = () => {
     }
 
     if (node.kind === 'task') {
-      const task = tasksById.get(node.entityId);
+      const task = currentTasksById.get(node.entityId);
       return {
         content: node.content,
         height: node.height ?? canvasItem.height,
@@ -1001,7 +1035,7 @@ export const CanvasWorkspace = () => {
         taskData: {
           description: node.content,
           due_date: task?.due_date ?? null,
-          folder_id: task?.folder_id ?? readMetaString(canvasItem.meta, 'folder_id') ?? defaultFolderId ?? '',
+          folder_id: task?.folder_id ?? readMetaString(canvasItem.meta, 'folder_id') ?? currentDefaultFolderId ?? '',
           priority: node.priority ?? task?.priority ?? 'medium',
           status: node.status ?? task?.status ?? 'open',
         },
@@ -1024,6 +1058,90 @@ export const CanvasWorkspace = () => {
       x: node.x,
       y: node.y,
     };
+  };
+
+  const buildConnectionHistorySnapshot = (connectionId: string): CanvasConnectionHistorySnapshot | null => {
+    const connection = connectionsRef.current.find((entry) => entry.id === connectionId);
+    if (!connection) {
+      return null;
+    }
+
+    return {
+      connectionId: connection.id,
+      label: connection.label,
+      sourceHistoryId: ensureHistoryId(connection.source_item_id),
+      targetHistoryId: ensureHistoryId(connection.target_item_id),
+    };
+  };
+
+  const buildConnectionHistorySnapshotsForNodeIds = (nodeIds: string[]) => {
+    const nodeIdSet = new Set(nodeIds.filter((nodeId) => isUuid(nodeId)));
+    const snapshots: CanvasConnectionHistorySnapshot[] = [];
+
+    connectionsRef.current.forEach((connection) => {
+      if (!nodeIdSet.has(connection.source_item_id) && !nodeIdSet.has(connection.target_item_id)) {
+        return;
+      }
+
+      const snapshot = buildConnectionHistorySnapshot(connection.id);
+      if (snapshot) {
+        snapshots.push(snapshot);
+      }
+    });
+
+    return snapshots;
+  };
+
+  const createConnectionFromHistorySnapshot = async (
+    snapshot: CanvasConnectionHistorySnapshot,
+    options?: { silent?: boolean },
+  ) => {
+    const currentWorkspaceId = workspaceIdRef.current;
+    if (!currentWorkspaceId) {
+      return null;
+    }
+
+    const sourceId = getCanvasIdForHistory(snapshot.sourceHistoryId);
+    const targetId = getCanvasIdForHistory(snapshot.targetHistoryId);
+    if (!sourceId || !targetId) {
+      return null;
+    }
+
+    try {
+      const created = await canvasConnectionMutations.createConnection.mutateAsync({
+        label: snapshot.label,
+        source_item_id: sourceId,
+        target_item_id: targetId,
+        workspace_id: currentWorkspaceId,
+      });
+      return created.id;
+    } catch (error) {
+      if (isDuplicateConnectionError(error)) {
+        return (
+          connectionsRef.current.find(
+            (connection) =>
+              connection.source_item_id === sourceId &&
+              connection.target_item_id === targetId &&
+              connection.label === snapshot.label,
+          )?.id ?? null
+        );
+      }
+
+      if (!options?.silent) {
+        const message = error instanceof Error ? error.message : text.canvas.workspace.connectionCreateFailed;
+        toast.error(message);
+      }
+      return null;
+    }
+  };
+
+  const restoreConnectionHistorySnapshots = async (
+    snapshots: CanvasConnectionHistorySnapshot[],
+    options?: { silent?: boolean },
+  ) => {
+    for (const snapshot of snapshots) {
+      await createConnectionFromHistorySnapshot(snapshot, options);
+    }
   };
 
   const pushHistoryEntry = (entry: CanvasHistoryEntry) => {
@@ -1108,7 +1226,8 @@ export const CanvasWorkspace = () => {
     title: string;
     width: number;
   }) => {
-    if (!workspaceId) {
+    const currentWorkspaceId = workspaceIdRef.current;
+    if (!currentWorkspaceId) {
       throw new Error(text.canvas.workspace.workspaceNotReady);
     }
 
@@ -1122,7 +1241,7 @@ export const CanvasWorkspace = () => {
         title,
         type: kind,
         width,
-        workspace_id: workspaceId,
+        workspace_id: currentWorkspaceId,
       });
     } catch (error) {
       if (!isDuplicateCanvasBindingError(error)) {
@@ -1512,12 +1631,15 @@ export const CanvasWorkspace = () => {
   };
 
   const applyHistorySnapshot = async (snapshot: CanvasNodeHistorySnapshot) => {
+    const currentNodesById = nodesByIdRef.current;
+    const currentFolders = foldersRef.current;
+
     const canvasId = getCanvasIdForHistory(snapshot.historyId);
     if (!canvasId) {
       return;
     }
 
-    const node = nodesById.get(canvasId);
+    const node = currentNodesById.get(canvasId);
     if (!node) {
       return;
     }
@@ -1530,7 +1652,7 @@ export const CanvasWorkspace = () => {
     if (node.kind === 'note') {
       const noteData = snapshot.noteData;
       const folderId =
-        noteData && folders.some((folder) => folder.id === noteData.folder_id)
+        noteData && currentFolders.some((folder) => folder.id === noteData.folder_id)
           ? noteData.folder_id
           : await ensureFolder();
 
@@ -1564,7 +1686,7 @@ export const CanvasWorkspace = () => {
     } else if (node.kind === 'task') {
       const taskData = snapshot.taskData;
       const folderId =
-        taskData && folders.some((folder) => folder.id === taskData.folder_id)
+        taskData && currentFolders.some((folder) => folder.id === taskData.folder_id)
           ? taskData.folder_id
           : await ensureFolder();
 
@@ -1628,13 +1750,15 @@ export const CanvasWorkspace = () => {
       startEditing?: boolean;
     },
   ): Promise<CanvasNodeHistorySnapshot> => {
+    const currentWorkspaceId = workspaceIdRef.current;
+    const currentFolders = foldersRef.current;
     const offset = options?.offset ?? { x: 0, y: 0 };
     const spawn = {
       x: snapshot.x + offset.x,
       y: snapshot.y + offset.y,
     };
 
-    if (!workspaceId) {
+    if (!currentWorkspaceId) {
       throw new Error(text.canvas.workspace.workspaceNotReady);
     }
 
@@ -1645,7 +1769,7 @@ export const CanvasWorkspace = () => {
       if (snapshot.kind === 'note') {
         const noteData = snapshot.noteData;
         const folderId =
-          noteData && folders.some((folder) => folder.id === noteData.folder_id)
+          noteData && currentFolders.some((folder) => folder.id === noteData.folder_id)
             ? noteData.folder_id
             : await ensureFolder();
 
@@ -1653,7 +1777,7 @@ export const CanvasWorkspace = () => {
           content: snapshot.content,
           folder_id: folderId,
           is_pinned: noteData?.is_pinned ?? false,
-          project_id: workspaceId,
+          project_id: currentWorkspaceId,
           tags: noteData?.tags ?? [],
           title: snapshot.title,
         });
@@ -1695,7 +1819,7 @@ export const CanvasWorkspace = () => {
       if (snapshot.kind === 'task') {
         const taskData = snapshot.taskData;
         const folderId =
-          taskData && folders.some((folder) => folder.id === taskData.folder_id)
+          taskData && currentFolders.some((folder) => folder.id === taskData.folder_id)
             ? taskData.folder_id
             : await ensureFolder();
 
@@ -1704,7 +1828,7 @@ export const CanvasWorkspace = () => {
           due_date: taskData?.due_date ?? null,
           folder_id: folderId,
           priority: taskData?.priority ?? snapshot.priority ?? 'medium',
-          project_id: workspaceId,
+          project_id: currentWorkspaceId,
           status: taskData?.status ?? snapshot.status ?? 'open',
           title: snapshot.title,
         });
@@ -1756,7 +1880,7 @@ export const CanvasWorkspace = () => {
         title: snapshot.title,
         type: snapshot.kind,
         width: snapshot.width,
-        workspace_id: workspaceId,
+        workspace_id: currentWorkspaceId,
       });
       createdCanvasId = created.id;
       createdSnapshot = {
@@ -2134,7 +2258,8 @@ export const CanvasWorkspace = () => {
     type: CanvasItem['type'];
     width: number;
   }, options?: { recordHistory?: boolean; startEditing?: boolean }) => {
-    if (!workspaceId) {
+    const currentWorkspaceId = workspaceIdRef.current;
+    if (!currentWorkspaceId) {
       throw new Error(text.canvas.workspace.workspaceNotReady);
     }
 
@@ -2148,7 +2273,7 @@ export const CanvasWorkspace = () => {
       title,
       type,
       width,
-      workspace_id: workspaceId,
+      workspace_id: currentWorkspaceId,
     });
     setSelectedNodeId(created.id);
     setEditingNodeId(options?.startEditing ? created.id : null);
@@ -2196,16 +2321,16 @@ export const CanvasWorkspace = () => {
     return created;
   };
 
-  const handleCommitNode = async (nodeId: string) => {
-    const draft = positionDrafts[nodeId];
-    const canvasItem = canvasItems.find((item) => item.id === nodeId);
+  const handleCommitNode = async (nodeId: string, options?: { recordHistory?: boolean }) => {
+    const draft = positionDraftsRef.current[nodeId];
+    const canvasItem = canvasItemsRef.current.find((item) => item.id === nodeId);
     const beforeSnapshot = buildNodeHistorySnapshot(nodeId);
     if (!canvasItem || !draft || !beforeSnapshot) {
-      return;
+      return null;
     }
 
     if (draft.x === canvasItem.position_x && draft.y === canvasItem.position_y) {
-      return;
+      return null;
     }
 
     try {
@@ -2223,32 +2348,63 @@ export const CanvasWorkspace = () => {
         y: draft.y,
       };
 
-      pushHistoryEntry({
-        undo: async () => {
-          await applyHistorySnapshot(beforeSnapshot);
-        },
-        redo: async () => {
-          await applyHistorySnapshot(afterSnapshot);
-        },
-      });
+      if (options?.recordHistory !== false) {
+        pushHistoryEntry({
+          undo: async () => {
+            await applyHistorySnapshot(beforeSnapshot);
+          },
+          redo: async () => {
+            await applyHistorySnapshot(afterSnapshot);
+          },
+        });
+      }
+
+      return { afterSnapshot, beforeSnapshot };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The block position could not be saved.';
       toast.error(message);
+      return null;
     }
   };
 
   const handleCommitSelectedNodes = async (nodeIds: string[]) => {
     const uniqueNodeIds = [...new Set(nodeIds.filter((nodeId) => isUuid(nodeId)))];
+    const beforeSnapshots: CanvasNodeHistorySnapshot[] = [];
+    const afterSnapshots: CanvasNodeHistorySnapshot[] = [];
+
     for (const nodeId of uniqueNodeIds) {
-      await handleCommitNode(nodeId);
+      const result = await handleCommitNode(nodeId, { recordHistory: false });
+      if (!result) {
+        continue;
+      }
+
+      beforeSnapshots.push(result.beforeSnapshot);
+      afterSnapshots.push(result.afterSnapshot);
     }
+
+    if (!beforeSnapshots.length) {
+      return;
+    }
+
+    pushHistoryEntry({
+      undo: async () => {
+        for (const snapshot of beforeSnapshots) {
+          await applyHistorySnapshot(snapshot);
+        }
+      },
+      redo: async () => {
+        for (const snapshot of afterSnapshots) {
+          await applyHistorySnapshot(snapshot);
+        }
+      },
+    });
   };
 
   const handleCommitEdit = async (
     nodeId: string,
     values: { content: string; height?: number; status?: Task['status']; title: string },
   ) => {
-    const node = nodesById.get(nodeId);
+    const node = nodesByIdRef.current.get(nodeId);
     const beforeSnapshot = buildNodeHistorySnapshot(nodeId);
     if (!node || !beforeSnapshot) {
       return;
@@ -2373,8 +2529,9 @@ export const CanvasWorkspace = () => {
     nodeId: string,
     options?: { recordHistory?: boolean; silent?: boolean },
   ) => {
-    const node = nodesById.get(nodeId);
+    const node = nodesByIdRef.current.get(nodeId);
     const snapshot = buildNodeHistorySnapshot(nodeId);
+    const connectionSnapshots = buildConnectionHistorySnapshotsForNodeIds([nodeId]);
     if (!node || !snapshot) {
       return;
     }
@@ -2419,6 +2576,7 @@ export const CanvasWorkspace = () => {
       if (options?.recordHistory !== false) {
         const historyId = snapshot.historyId;
         let latestSnapshot = snapshot;
+        let latestConnectionSnapshots = [...connectionSnapshots];
 
         pushHistoryEntry({
           undo: async () => {
@@ -2427,6 +2585,7 @@ export const CanvasWorkspace = () => {
               select: true,
               startEditing: false,
             });
+            await restoreConnectionHistorySnapshots(latestConnectionSnapshots, { silent: true });
           },
           redo: async () => {
             const currentCanvasId = getCanvasIdForHistory(historyId);
@@ -2438,6 +2597,7 @@ export const CanvasWorkspace = () => {
             if (currentSnapshot) {
               latestSnapshot = currentSnapshot;
             }
+            latestConnectionSnapshots = buildConnectionHistorySnapshotsForNodeIds([currentCanvasId]);
 
             await handleDeleteNode(currentCanvasId, { recordHistory: false, silent: true });
           },
@@ -2454,15 +2614,66 @@ export const CanvasWorkspace = () => {
   };
 
   const handleDeleteSelectedNodes = async (nodeIds: string[]) => {
-    const uniqueNodeIds = [...new Set(nodeIds.filter((nodeId) => isUuid(nodeId) && nodesById.has(nodeId)))];
+    const uniqueNodeIds = [...new Set(nodeIds.filter((nodeId) => isUuid(nodeId) && nodesByIdRef.current.has(nodeId)))];
     if (!uniqueNodeIds.length) {
       return;
     }
 
+    const nodeSnapshots = uniqueNodeIds
+      .map((nodeId) => buildNodeHistorySnapshot(nodeId))
+      .filter((snapshot): snapshot is CanvasNodeHistorySnapshot => Boolean(snapshot));
+    const connectionSnapshots = buildConnectionHistorySnapshotsForNodeIds(uniqueNodeIds);
+
     for (const nodeId of uniqueNodeIds) {
       await handleDeleteNode(nodeId, {
-        recordHistory: true,
+        recordHistory: false,
         silent: true,
+      });
+    }
+
+    if (nodeSnapshots.length) {
+      let latestNodeSnapshots = [...nodeSnapshots];
+      let latestConnectionSnapshots = [...connectionSnapshots];
+
+      pushHistoryEntry({
+        undo: async () => {
+          for (const snapshot of latestNodeSnapshots) {
+            await createNodeFromHistorySnapshot(snapshot, {
+              select: false,
+              startEditing: false,
+            });
+          }
+          await restoreConnectionHistorySnapshots(latestConnectionSnapshots, { silent: true });
+
+          const restoredIds = latestNodeSnapshots
+            .map((snapshot) => getCanvasIdForHistory(snapshot.historyId))
+            .filter((value): value is string => Boolean(value));
+          if (restoredIds.length) {
+            setSelectedNodeId(restoredIds[0] ?? null);
+            setSelectedNodeIds(restoredIds);
+            focusNodes(restoredIds);
+          }
+        },
+        redo: async () => {
+          const currentNodeIds = latestNodeSnapshots
+            .map((snapshot) => getCanvasIdForHistory(snapshot.historyId))
+            .filter((value): value is string => Boolean(value));
+          if (!currentNodeIds.length) {
+            return;
+          }
+
+          latestNodeSnapshots = currentNodeIds
+            .map((nodeId) => buildNodeHistorySnapshot(nodeId))
+            .filter((snapshot): snapshot is CanvasNodeHistorySnapshot => Boolean(snapshot));
+          latestConnectionSnapshots = buildConnectionHistorySnapshotsForNodeIds(currentNodeIds);
+
+          for (const currentNodeId of currentNodeIds) {
+            await handleDeleteNode(currentNodeId, {
+              recordHistory: false,
+              silent: true,
+            });
+          }
+        },
       });
     }
 
@@ -2660,11 +2871,47 @@ export const CanvasWorkspace = () => {
     }
   };
 
-  const handleDeleteConnection = async (connectionId: string) => {
+  const handleDeleteConnection = async (
+    connectionId: string,
+    options?: { recordHistory?: boolean; silent?: boolean },
+  ) => {
+    const snapshot = buildConnectionHistorySnapshot(connectionId);
+    if (!snapshot) {
+      return;
+    }
+
     try {
       await canvasConnectionMutations.deleteConnection.mutateAsync(connectionId);
       setContextMenu(null);
-      toast.success(text.canvas.workspace.connectionDeleted);
+
+      if (options?.recordHistory !== false) {
+        let latestSnapshot = snapshot;
+
+        pushHistoryEntry({
+          undo: async () => {
+            await createConnectionFromHistorySnapshot(latestSnapshot, { silent: true });
+          },
+          redo: async () => {
+            const sourceId = getCanvasIdForHistory(latestSnapshot.sourceHistoryId);
+            const targetId = getCanvasIdForHistory(latestSnapshot.targetHistoryId);
+            const currentConnection = connectionsRef.current.find(
+              (connection) =>
+                connection.source_item_id === sourceId &&
+                connection.target_item_id === targetId &&
+                connection.label === latestSnapshot.label,
+            );
+            if (!currentConnection) {
+              return;
+            }
+            latestSnapshot = buildConnectionHistorySnapshot(currentConnection.id) ?? latestSnapshot;
+            await handleDeleteConnection(currentConnection.id, { recordHistory: false, silent: true });
+          },
+        });
+      }
+
+      if (!options?.silent) {
+        toast.success(text.canvas.workspace.connectionDeleted);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : text.canvas.workspace.connectionDeleteFailed;
       toast.error(message);
@@ -2674,13 +2921,14 @@ export const CanvasWorkspace = () => {
   const handleCreateConnection = async (
     sourceId: string,
     targetId: string,
-    options?: { silent?: boolean },
+    options?: { recordHistory?: boolean; silent?: boolean },
   ) => {
-    if (!workspaceId) {
-      return;
+    const currentWorkspaceId = workspaceIdRef.current;
+    if (!currentWorkspaceId) {
+      return null;
     }
 
-    const exists = connections.some(
+    const exists = connectionsRef.current.some(
       (connection) =>
         connection.source_item_id === sourceId &&
         connection.target_item_id === targetId,
@@ -2690,31 +2938,72 @@ export const CanvasWorkspace = () => {
       if (!options?.silent) {
         toast.message(text.canvas.workspace.blocksAlreadyConnected);
       }
-      return;
+      return null;
     }
 
     try {
-      await canvasConnectionMutations.createConnection.mutateAsync({
+      const created = await canvasConnectionMutations.createConnection.mutateAsync({
         label: null,
         source_item_id: sourceId,
         target_item_id: targetId,
-        workspace_id: workspaceId,
+        workspace_id: currentWorkspaceId,
       });
+
+      if (options?.recordHistory !== false) {
+        let latestSnapshot = buildConnectionHistorySnapshot(created.id) ?? {
+          connectionId: created.id,
+          label: created.label,
+          sourceHistoryId: ensureHistoryId(sourceId),
+          targetHistoryId: ensureHistoryId(targetId),
+        };
+
+        pushHistoryEntry({
+          undo: async () => {
+            const sourceCanvasId = getCanvasIdForHistory(latestSnapshot.sourceHistoryId);
+            const targetCanvasId = getCanvasIdForHistory(latestSnapshot.targetHistoryId);
+            if (!sourceCanvasId || !targetCanvasId) {
+              return;
+            }
+
+            const currentConnection = connectionsRef.current.find(
+              (connection) =>
+                connection.source_item_id === sourceCanvasId &&
+                connection.target_item_id === targetCanvasId &&
+                connection.label === latestSnapshot.label,
+            );
+            if (!currentConnection) {
+              return;
+            }
+
+            latestSnapshot = buildConnectionHistorySnapshot(currentConnection.id) ?? latestSnapshot;
+            await handleDeleteConnection(currentConnection.id, { recordHistory: false, silent: true });
+          },
+          redo: async () => {
+            const restoredId = await createConnectionFromHistorySnapshot(latestSnapshot, { silent: true });
+            if (restoredId) {
+              latestSnapshot = buildConnectionHistorySnapshot(restoredId) ?? latestSnapshot;
+            }
+          },
+        });
+      }
+
       if (!options?.silent) {
         toast.success(text.canvas.workspace.connectionCreated);
       }
+      return created.id;
     } catch (error) {
       if (isDuplicateConnectionError(error)) {
         if (!options?.silent) {
           toast.message(text.canvas.workspace.blocksAlreadyConnected);
         }
-        return;
+        return null;
       }
 
       if (!options?.silent) {
         const message = error instanceof Error ? error.message : text.canvas.workspace.connectionCreateFailed;
         toast.error(message);
       }
+      return null;
     }
   };
 
