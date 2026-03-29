@@ -1,4 +1,5 @@
 import { getLocalAppConfig } from '@/lib/local-db';
+import { ensureLocalOrchestratorRunning } from '@/lib/orchestrator';
 import type { AppConfig } from '@/types/domain';
 
 import type {
@@ -128,25 +129,65 @@ export const runCanvasAgent = async ({
   const orchestratorUrl = config.orchestrator_url?.trim();
 
   if (orchestratorUrl && config.is_complete) {
+    const isRunning = await ensureLocalOrchestratorRunning(orchestratorUrl);
+    if (!isRunning) {
+      throw new Error(
+        'The local AI service could not be reached. Start the orchestrator from onboarding or Settings and try again.',
+      );
+    }
+
     const safeSelectedNodeIds = isUuid(selectedNodeId) ? [selectedNodeId] : [];
     const safePinnedContextIds = pinnedContextIds.filter(isUuid);
 
-    const response = await fetch(`${orchestratorUrl.replace(/\/$/, '')}/v1/chat/respond`, {
-      body: JSON.stringify({
-        message: prompt,
-        allowedNodeTypes,
-        pinnedContextIds: safePinnedContextIds,
-        projectId,
-        selectedNodeIds: safeSelectedNodeIds,
-        threadId,
-        viewport,
-        visibleNodeIds: nodes.map((node) => node.id),
-      }),
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      method: 'POST',
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${orchestratorUrl.replace(/\/$/, '')}/v1/chat/respond`, {
+        body: JSON.stringify({
+          message: prompt,
+          allowedNodeTypes,
+          pinnedContextIds: safePinnedContextIds,
+          projectId,
+          selectedNodeIds: safeSelectedNodeIds,
+          threadId,
+          viewport,
+          visibleNodeIds: nodes.map((node) => node.id),
+        }),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        method: 'POST',
+      });
+    } catch (error) {
+      const started = await ensureLocalOrchestratorRunning(orchestratorUrl);
+      if (!started) {
+        throw new Error(
+          'The local AI service is not running yet. Start it from onboarding or Settings and try again.',
+        );
+      }
+
+      response = await fetch(`${orchestratorUrl.replace(/\/$/, '')}/v1/chat/respond`, {
+        body: JSON.stringify({
+          message: prompt,
+          allowedNodeTypes,
+          pinnedContextIds: safePinnedContextIds,
+          projectId,
+          selectedNodeIds: safeSelectedNodeIds,
+          threadId,
+          viewport,
+          visibleNodeIds: nodes.map((node) => node.id),
+        }),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        method: 'POST',
+      }).catch(() => {
+        throw new Error(
+          error instanceof Error
+            ? error.message
+            : 'The local AI service could not be reached.',
+        );
+      });
+    }
 
     if (!response.ok) {
       let structuredError: unknown = null;

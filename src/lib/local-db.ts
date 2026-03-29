@@ -63,6 +63,8 @@ export const bootstrapLocalSession = () =>
   invoke<LocalBootstrapSessionResponse>('bootstrap_local_session');
 
 export const getLocalDbPath = () => invoke<string>('get_local_db_path');
+export const startLocalOrchestrator = (orchestratorUrl?: string) =>
+  invoke<boolean>('start_local_orchestrator', { orchestratorUrl });
 
 export const invokeLocalDb = <T>(action: string, payload?: unknown) =>
   invoke<T>('local_db_execute', { action, payload });

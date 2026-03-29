@@ -1,4 +1,4 @@
-import { Bot, Cable, KeyRound, Save, Sparkles } from 'lucide-react';
+import { Bot, Cable, KeyRound, Play, Save, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import studyflowLogo from '@/assets/logo-trasnparent.png';
 import { useAppConfigMutation, useAppConfigQuery } from '@/hooks/use-studyflow';
 import { resolveAiModelOptions } from '@/lib/constants/ai-models';
+import { checkLocalOrchestratorHealth, ensureLocalOrchestratorRunning } from '@/lib/orchestrator';
 
 const normalizeOrchestratorUrl = (value: string) =>
   value
@@ -20,6 +21,7 @@ export const OnboardingPage = () => {
   const [orchestratorUrl, setOrchestratorUrl] = useState('http://localhost:8787');
   const [geminiApiKey, setGeminiApiKey] = useState('');
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash-lite');
+  const [serviceStatus, setServiceStatus] = useState<'checking' | 'offline' | 'online' | 'starting'>('checking');
   const modelOptions = resolveAiModelOptions(geminiModel);
 
   useEffect(() => {
@@ -31,6 +33,29 @@ export const OnboardingPage = () => {
     setGeminiApiKey(appConfigQuery.data.gemini_api_key || '');
     setGeminiModel(appConfigQuery.data.gemini_model || 'gemini-2.5-flash-lite');
   }, [appConfigQuery.data]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const normalizedOrchestratorUrl = normalizeOrchestratorUrl(orchestratorUrl);
+
+    if (!normalizedOrchestratorUrl) {
+      setServiceStatus('offline');
+      return;
+    }
+
+    setServiceStatus('checking');
+    void checkLocalOrchestratorHealth(normalizedOrchestratorUrl).then((isOnline) => {
+      if (!isMounted) {
+        return;
+      }
+
+      setServiceStatus(isOnline ? 'online' : 'offline');
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [orchestratorUrl]);
 
   const handleSave = async () => {
     const normalizedOrchestratorUrl = normalizeOrchestratorUrl(orchestratorUrl);
@@ -81,6 +106,30 @@ export const OnboardingPage = () => {
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Onboarding could not be skipped.');
+    }
+  };
+
+  const handleStartService = async () => {
+    const normalizedOrchestratorUrl = normalizeOrchestratorUrl(orchestratorUrl);
+    if (!normalizedOrchestratorUrl) {
+      toast.error('Please add a valid local orchestrator URL first.');
+      return;
+    }
+
+    setServiceStatus('starting');
+    try {
+      const started = await ensureLocalOrchestratorRunning(normalizedOrchestratorUrl);
+      if (!started) {
+        setServiceStatus('offline');
+        toast.error('The local AI service could not be started.');
+        return;
+      }
+
+      setServiceStatus('online');
+      toast.success('Local AI service is running.');
+    } catch (error) {
+      setServiceStatus('offline');
+      toast.error(error instanceof Error ? error.message : 'The local AI service could not be started.');
     }
   };
 
@@ -208,8 +257,32 @@ export const OnboardingPage = () => {
               </label>
 
               <div className="rounded-[18px] border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm leading-6 text-muted">
-                Make sure your local orchestrator is running. StudyFlow will use this setup immediately
-                for AI actions and show it again later inside Settings.
+                The local AI service needs to be running before prompts can use Gemini. You can start it
+                here once and review the setup later in Settings.
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-[18px] border border-white/[0.08] bg-white/[0.03] px-4 py-3">
+                <div className="text-sm text-muted">
+                  Service status:{' '}
+                  <span className="font-medium text-foreground">
+                    {serviceStatus === 'online'
+                      ? 'Running'
+                      : serviceStatus === 'starting'
+                        ? 'Starting...'
+                        : serviceStatus === 'checking'
+                          ? 'Checking...'
+                          : 'Offline'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleStartService()}
+                  disabled={serviceStatus === 'starting'}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-[14px] border border-white/[0.08] bg-white/[0.05] px-3 text-sm font-medium text-foreground transition hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Play className="h-4 w-4 text-[color:var(--sf-accent)]" />
+                  Start AI service
+                </button>
               </div>
 
               <button

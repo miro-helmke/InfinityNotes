@@ -4,6 +4,7 @@ import {
   Monitor,
   MoonStar,
   Palette,
+  Play,
   Save,
   SunMedium,
   UserRound,
@@ -16,6 +17,7 @@ import { toast } from 'sonner';
 import { useI18n } from '@/lib/i18n';
 import { resolveAiModelOptions } from '@/lib/constants/ai-models';
 import { getLocalDbPath } from '@/lib/local-db';
+import { checkLocalOrchestratorHealth, ensureLocalOrchestratorRunning } from '@/lib/orchestrator';
 import { useAppConfigMutation, useAppConfigQuery, useProfileMutation, useProfileQuery } from '@/hooks/use-studyflow';
 import { usePreferencesStore } from '@/store/preferences-store';
 import type { AccentColor, AppThemeMode } from '@/types/domain';
@@ -63,6 +65,7 @@ export const SettingsPage = () => {
   const [geminiApiKey, setGeminiApiKey] = useState('');
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash-lite');
   const [orchestratorUrl, setOrchestratorUrl] = useState('http://localhost:8787');
+  const [serviceStatus, setServiceStatus] = useState<'checking' | 'offline' | 'online' | 'starting'>('checking');
   const modelOptions = resolveAiModelOptions(geminiModel);
   const accentOptions: { label: string; value: AccentColor; swatch: string }[] = [
     { label: text.settings.accentOptions.green, value: 'green', swatch: '#26a170' },
@@ -90,6 +93,29 @@ export const SettingsPage = () => {
     setGeminiModel(appConfigQuery.data.gemini_model ?? 'gemini-2.5-flash-lite');
     setOrchestratorUrl(appConfigQuery.data.orchestrator_url ?? 'http://localhost:8787');
   }, [appConfigQuery.data]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const normalizedOrchestratorUrl = orchestratorUrl.trim();
+
+    if (!normalizedOrchestratorUrl) {
+      setServiceStatus('offline');
+      return;
+    }
+
+    setServiceStatus('checking');
+    void checkLocalOrchestratorHealth(normalizedOrchestratorUrl).then((isOnline) => {
+      if (!isMounted) {
+        return;
+      }
+
+      setServiceStatus(isOnline ? 'online' : 'offline');
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [orchestratorUrl]);
 
   const handleSaveProfile = async () => {
     try {
@@ -129,6 +155,29 @@ export const SettingsPage = () => {
       toast.success('AI setup saved.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'AI setup could not be saved.');
+    }
+  };
+
+  const handleStartAiService = async () => {
+    if (!orchestratorUrl.trim()) {
+      toast.error('Please enter a valid local orchestrator URL first.');
+      return;
+    }
+
+    setServiceStatus('starting');
+    try {
+      const started = await ensureLocalOrchestratorRunning(orchestratorUrl.trim());
+      if (!started) {
+        setServiceStatus('offline');
+        toast.error('The local AI service could not be started.');
+        return;
+      }
+
+      setServiceStatus('online');
+      toast.success('Local AI service is running.');
+    } catch (error) {
+      setServiceStatus('offline');
+      toast.error(error instanceof Error ? error.message : 'The local AI service could not be started.');
     }
   };
 
@@ -355,13 +404,28 @@ export const SettingsPage = () => {
               </label>
 
               <div className="sf-canvas-panel-soft rounded-[22px] p-4 text-sm leading-6 text-muted">
-                Saved locally to:
-                <span className="ml-2 break-all font-mono text-xs text-foreground">
-                  {appConfigQuery.data?.env_path ?? 'Loading...'}
+                Service status:{' '}
+                <span className="font-semibold text-foreground">
+                  {serviceStatus === 'online'
+                    ? 'Running'
+                    : serviceStatus === 'starting'
+                      ? 'Starting...'
+                      : serviceStatus === 'checking'
+                        ? 'Checking...'
+                        : 'Offline'}
                 </span>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handleStartAiService()}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-foreground transition hover:-translate-y-px"
+                >
+                  <Play className="h-4 w-4 text-[color:var(--sf-accent)]" />
+                  Start AI service
+                </button>
+
                 <button
                   type="button"
                   onClick={() => void handleSaveAiSetup()}
@@ -370,6 +434,13 @@ export const SettingsPage = () => {
                   <Save className="h-4 w-4" />
                   Save AI setup
                 </button>
+              </div>
+
+              <div className="sf-canvas-panel-soft rounded-[22px] p-4 text-sm leading-6 text-muted">
+                Saved locally to:
+                <span className="ml-2 break-all font-mono text-xs text-foreground">
+                  {appConfigQuery.data?.env_path ?? 'Loading...'}
+                </span>
               </div>
             </div>
           </section>
