@@ -1090,6 +1090,127 @@ const resolveEntityTitle = (preferredTitle, content, fallbackTitle) => {
   return safeTrimmedString(preferredTitle, fallbackTitle);
 };
 
+const resolveEntityContent = (candidate) => {
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    return '';
+  }
+
+  const directContent =
+    typeof candidate.content === 'string'
+      ? candidate.content
+      : typeof candidate.body === 'string'
+        ? candidate.body
+        : typeof candidate.text === 'string'
+          ? candidate.text
+          : typeof candidate.description === 'string'
+            ? candidate.description
+            : typeof candidate.details === 'string'
+              ? candidate.details
+              : typeof candidate.summary === 'string'
+                ? candidate.summary
+                : typeof candidate.markdown === 'string'
+                  ? candidate.markdown
+                  : typeof candidate.notes === 'string'
+                    ? candidate.notes
+                    : typeof candidate.copy === 'string'
+                      ? candidate.copy
+                      : typeof candidate.paragraph === 'string'
+                        ? candidate.paragraph
+                        : '';
+
+  if (directContent.trim()) {
+    return directContent;
+  }
+
+  const bulletItems = [
+    ...(Array.isArray(candidate.bullets) ? candidate.bullets : []),
+    ...(Array.isArray(candidate.items) ? candidate.items : []),
+    ...(Array.isArray(candidate.points) ? candidate.points : []),
+  ].filter((entry) => typeof entry === 'string' && entry.trim());
+
+  if (bulletItems.length) {
+    return bulletItems.map((entry) => '- ' + entry.trim()).join('\n');
+  }
+
+  return '';
+};
+
+const normalizePlaybackSectionHint = (value, fallback = null) => {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+
+  const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  switch (normalized) {
+    case 'header':
+    case 'title':
+    case 'top':
+    case 'hero':
+    case 'headline':
+      return 'header';
+    case 'overview':
+    case 'summary':
+    case 'description':
+    case 'intro':
+      return 'overview';
+    case 'feature':
+    case 'features':
+    case 'core_feature':
+    case 'core_features':
+      return 'features';
+    case 'roadmap':
+    case 'timeline':
+    case 'milestones':
+    case 'phases':
+      return 'roadmap';
+    case 'question':
+    case 'questions':
+    case 'open_question':
+    case 'open_questions':
+      return 'questions';
+    case 'risk':
+    case 'risks':
+      return 'risks';
+    case 'note':
+    case 'notes':
+    case 'idea':
+    case 'ideas':
+    case 'brainstorm':
+      return 'notes';
+    case 'task':
+    case 'tasks':
+    case 'todo':
+    case 'todos':
+      return 'tasks';
+    case 'custom':
+    case 'misc':
+    case 'other':
+      return 'custom';
+    default:
+      return fallback;
+  }
+};
+
+const resolvePlaybackSectionFromCandidate = ({ candidate, content = '', fallback, title = '', type }) => {
+  const explicitSection =
+    normalizePlaybackSectionHint(candidate?.section) ??
+    normalizePlaybackSectionHint(candidate?.section_name) ??
+    normalizePlaybackSectionHint(candidate?.sectionName) ??
+    normalizePlaybackSectionHint(candidate?.placement) ??
+    normalizePlaybackSectionHint(candidate?.placement_hint) ??
+    normalizePlaybackSectionHint(candidate?.placementHint) ??
+    normalizePlaybackSectionHint(candidate?.location) ??
+    normalizePlaybackSectionHint(candidate?.area) ??
+    normalizePlaybackSectionHint(candidate?.zone) ??
+    normalizePlaybackSectionHint(candidate?.position);
+
+  if (explicitSection) {
+    return explicitSection;
+  }
+
+  return inferPlaybackSection({ content, title, type }) ?? fallback;
+};
+
 const normalizeNotePayload = (value) => {
   const candidate = normalizeToolObject(value);
   if (!candidate) {
@@ -1106,16 +1227,7 @@ const normalizeNotePayload = (value) => {
           : typeof candidate.label === 'string'
             ? candidate.label
             : undefined;
-  const content =
-    typeof candidate.content === 'string'
-      ? candidate.content
-      : typeof candidate.body === 'string'
-        ? candidate.body
-        : typeof candidate.text === 'string'
-          ? candidate.text
-          : typeof candidate.description === 'string'
-            ? candidate.description
-            : undefined;
+  const content = resolveEntityContent(candidate) || undefined;
   const folderId =
     typeof candidate.folder_id === 'string'
       ? candidate.folder_id
@@ -1123,11 +1235,21 @@ const normalizeNotePayload = (value) => {
         ? candidate.folderId
         : undefined;
 
+  const section =
+    normalizePlaybackSectionHint(candidate.section) ??
+    normalizePlaybackSectionHint(candidate.section_name) ??
+    normalizePlaybackSectionHint(candidate.sectionName) ??
+    normalizePlaybackSectionHint(candidate.placement) ??
+    normalizePlaybackSectionHint(candidate.placement_hint) ??
+    normalizePlaybackSectionHint(candidate.placementHint) ??
+    undefined;
+
   const normalized = {
     ...candidate,
     ...(title !== undefined ? { title } : {}),
     ...(content !== undefined ? { content } : {}),
     ...(folderId !== undefined ? { folder_id: folderId } : {}),
+    ...(section !== undefined ? { section } : {}),
   };
 
   if (
@@ -1183,16 +1305,7 @@ const normalizeTaskEntry = (value) => {
         : typeof candidate.label === 'string'
           ? candidate.label
           : undefined;
-  const description =
-    typeof candidate.description === 'string'
-      ? candidate.description
-      : typeof candidate.content === 'string'
-        ? candidate.content
-        : typeof candidate.body === 'string'
-          ? candidate.body
-          : typeof candidate.text === 'string'
-            ? candidate.text
-            : undefined;
+  const description = resolveEntityContent(candidate) || undefined;
   const folderId =
     typeof candidate.folder_id === 'string'
       ? candidate.folder_id
@@ -1206,12 +1319,22 @@ const normalizeTaskEntry = (value) => {
         ? candidate.dueDate
         : undefined;
 
+  const section =
+    normalizePlaybackSectionHint(candidate.section) ??
+    normalizePlaybackSectionHint(candidate.section_name) ??
+    normalizePlaybackSectionHint(candidate.sectionName) ??
+    normalizePlaybackSectionHint(candidate.placement) ??
+    normalizePlaybackSectionHint(candidate.placement_hint) ??
+    normalizePlaybackSectionHint(candidate.placementHint) ??
+    undefined;
+
   const normalized = {
     ...candidate,
     ...(title !== undefined ? { title } : {}),
     ...(description !== undefined ? { description } : {}),
     ...(folderId !== undefined ? { folder_id: folderId } : {}),
     ...(dueDate !== undefined ? { due_date: dueDate } : {}),
+    ...(section !== undefined ? { section } : {}),
   };
 
   if (
@@ -1369,6 +1492,7 @@ const resolveDeleteCanvasNodeIds = ({ args, selectedNodeIds, visibleNodes }) => 
 const mapCanvasType = (type) => {
   switch (type) {
     case 'board':
+    case 'heading':
     case 'note':
     case 'task':
     case 'ai_result':
@@ -1704,7 +1828,7 @@ const executeTool = async ({
         nodes.forEach((node, index) => {
           const itemId = newId();
           const position = positions[index] ?? getViewportCenterSpawn(viewport, startIndex + index);
-          const content = safeString(node?.content);
+          const content = resolveEntityContent(node);
           const title = resolveEntityTitle(node?.title, content, 'Untitled node');
           statement.run(
             itemId,
@@ -2556,12 +2680,73 @@ const normalizePinContext = (value) => {
   });
 };
 
-const normalizeCanvasNodeEntries = (args) => {
-  if (Array.isArray(args)) {
-    return args.filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry));
+const normalizeCanvasNodeEntry = (value) => {
+  const candidate = normalizeToolObject(value);
+  if (!candidate) {
+    return null;
   }
 
-  return normalizeToolObjectArray(args?.nodes);
+  const title =
+    typeof candidate.title === 'string'
+      ? candidate.title
+      : typeof candidate.name === 'string'
+        ? candidate.name
+        : typeof candidate.heading === 'string'
+          ? candidate.heading
+          : typeof candidate.label === 'string'
+            ? candidate.label
+            : undefined;
+  const content = resolveEntityContent(candidate) || undefined;
+  const semanticType =
+    typeof candidate.type === 'string'
+      ? candidate.type
+      : typeof candidate.semantic_type === 'string'
+        ? candidate.semantic_type
+        : typeof candidate.semanticType === 'string'
+          ? candidate.semanticType
+          : undefined;
+  const section =
+    normalizePlaybackSectionHint(candidate.section) ??
+    normalizePlaybackSectionHint(candidate.section_name) ??
+    normalizePlaybackSectionHint(candidate.sectionName) ??
+    normalizePlaybackSectionHint(candidate.placement) ??
+    normalizePlaybackSectionHint(candidate.placement_hint) ??
+    normalizePlaybackSectionHint(candidate.placementHint) ??
+    undefined;
+  const variant =
+    semanticType === 'heading' ||
+    candidate?.meta?.variant === 'h1' ||
+    section === 'header'
+      ? 'h1'
+      : typeof candidate?.meta?.variant === 'string'
+        ? candidate.meta.variant
+        : undefined;
+
+  return {
+    ...candidate,
+    ...(title !== undefined ? { title } : {}),
+    ...(content !== undefined ? { content } : {}),
+    ...(semanticType !== undefined ? { type: semanticType } : {}),
+    ...(section !== undefined ? { section } : {}),
+    ...(variant !== undefined
+      ? {
+          meta: {
+            ...(normalizeToolObject(candidate.meta) ?? {}),
+            variant,
+          },
+        }
+      : {}),
+  };
+};
+
+const normalizeCanvasNodeEntries = (args) => {
+  if (Array.isArray(args)) {
+    return args.map((entry) => normalizeCanvasNodeEntry(entry)).filter(Boolean);
+  }
+
+  return normalizeToolObjectArray(args?.nodes)
+    .map((entry) => normalizeCanvasNodeEntry(entry))
+    .filter(Boolean);
 };
 
 const normalizeAllowedNodeTypes = (value) => {
@@ -2664,7 +2849,7 @@ const toolCallToClientActions = (toolCall) => {
     case 'create_canvas_nodes':
       return normalizeCanvasNodeEntries(toolCall.args).map((node) => {
         const mappedType = mapCanvasType(node?.type);
-        const content = safeString(node?.content);
+        const content = resolveEntityContent(node);
         const title = resolveEntityTitle(node?.title, content, 'Untitled node');
         const position =
           typeof node?.x === 'number' && typeof node?.y === 'number'
@@ -2699,10 +2884,11 @@ const toolCallToClientActions = (toolCall) => {
               : mappedType === 'ai_result'
                 ? 'create_ai_result'
                 : 'create_text',
-          ...(mappedType === 'text'
+          ...((mappedType === 'text' || mappedType === 'heading')
             ? {
                 variant:
-                  typeof node?.meta?.variant === 'string' && node.meta.variant === 'h1'
+                  mappedType === 'heading' ||
+                  (typeof node?.meta?.variant === 'string' && node.meta.variant === 'h1')
                     ? 'h1'
                     : 'body',
               }
@@ -2728,7 +2914,13 @@ const toolCallToPlaybackSteps = (toolCall) => {
         return {
           content,
           folderId: typeof note.folder_id === 'string' ? note.folder_id : undefined,
-          section: inferPlaybackSection({ content, title, type: 'note' }),
+          section: resolvePlaybackSectionFromCandidate({
+            candidate: note,
+            content,
+            fallback: 'notes',
+            title,
+            type: 'note',
+          }),
           title,
           type: 'note',
         };
@@ -2741,7 +2933,13 @@ const toolCallToPlaybackSteps = (toolCall) => {
           content,
           folderId: typeof task.folder_id === 'string' ? task.folder_id : undefined,
           priority: normalizeTaskPriority(task.priority, 'medium'),
-          section: 'tasks',
+          section: resolvePlaybackSectionFromCandidate({
+            candidate: task,
+            content,
+            fallback: 'tasks',
+            title,
+            type: 'task',
+          }),
           status: normalizeTaskStatus(task.status, 'open'),
           title,
           type: 'task',
@@ -2750,13 +2948,19 @@ const toolCallToPlaybackSteps = (toolCall) => {
     case 'create_canvas_nodes':
       return normalizeCanvasNodeEntries(toolCall.args).map((node) => {
         const mappedType = mapCanvasType(node?.type);
-        const content = safeString(node?.content);
+        const content = resolveEntityContent(node);
         const title = resolveEntityTitle(node?.title, content, 'Untitled node');
 
         if (mappedType === 'note') {
           return {
             content,
-            section: inferPlaybackSection({ content, title, type: 'note' }),
+            section: resolvePlaybackSectionFromCandidate({
+              candidate: node,
+              content,
+              fallback: 'notes',
+              title,
+              type: 'note',
+            }),
             title,
             type: 'note',
           };
@@ -2766,22 +2970,35 @@ const toolCallToPlaybackSteps = (toolCall) => {
           return {
             content,
             priority: normalizeTaskPriority(node?.priority, 'medium'),
-            section: 'tasks',
+            section: resolvePlaybackSectionFromCandidate({
+              candidate: node,
+              content,
+              fallback: 'tasks',
+              title,
+              type: 'task',
+            }),
             status: normalizeTaskStatus(node?.status, 'open'),
             title,
             type: 'task',
           };
         }
 
+        const playbackType =
+          mappedType === 'heading' || (mappedType === 'text' && node?.meta?.variant === 'h1')
+            ? 'heading'
+            : 'text';
+
         return {
           content,
-          section: inferPlaybackSection({
+          section: resolvePlaybackSectionFromCandidate({
+            candidate: node,
             content,
+            fallback: playbackType === 'heading' ? 'header' : 'custom',
             title,
-            type: mappedType === 'text' && node?.meta?.variant === 'h1' ? 'heading' : 'text',
+            type: playbackType,
           }),
           title,
-          type: mappedType === 'text' && node?.meta?.variant === 'h1' ? 'heading' : 'text',
+          type: playbackType,
         };
       });
     default:
@@ -2804,6 +3021,9 @@ const buildModelInstructionText = ({ allowedNodeTypes, contextText }) =>
     'Use toolCalls only for persistent mutations that should happen after this response.',
     'For visual project-building requests, order create toolCalls in the exact build order you want the client to play back.',
     'Prefer small, logically progressive visual creation steps over one giant batch. Each created block should feel like a clear next step in the plan.',
+    'When the user describes where something should go, encode that intent semantically in tool args using fields like "section", "placement", or "placementHint" with values such as header, overview, features, roadmap, questions, risks, notes, or tasks.',
+    'If the user asks for a plan title, main heading, headline, or top header, create it as a heading/text block for the header section, not as a note.',
+    'If the user asks for notes under a header or tasks in a tasks area, keep those as separate create steps with the correct section hints instead of merging them into one generic block.',
     'Do not rely on x/y coordinates for structured project builds. The client owns layout.',
     `Only create these visual node types unless the user explicitly asks otherwise: ${allowedNodeTypes.join(', ')}.`,
     'Never create disallowed visual node types.',
