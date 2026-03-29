@@ -4,6 +4,7 @@ import {
   FilePlus2,
   FolderPlus,
   Link2,
+  PenSquare,
   Sparkles,
   SquareCheckBig,
   Trash2,
@@ -552,11 +553,13 @@ export const CanvasWorkspace = () => {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [workspaceDeleteTarget, setWorkspaceDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [workspaceRenameTarget, setWorkspaceRenameTarget] = useState<{ draft: string; id: string; title: string } | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [viewport, setViewport] = useState<CanvasViewport>(INITIAL_VIEWPORT);
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const clipboardSnapshotRef = useRef<CanvasNodeHistorySnapshot | null>(null);
+  const workspaceRenameInputRef = useRef<HTMLInputElement | null>(null);
   const historyStackRef = useRef<CanvasHistoryEntry[]>([]);
   const redoStackRef = useRef<CanvasHistoryEntry[]>([]);
   const historyBusyRef = useRef(false);
@@ -608,6 +611,21 @@ export const CanvasWorkspace = () => {
       }
     };
   }, []);
+  useEffect(() => {
+    if (!workspaceRenameTarget) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      workspaceRenameInputRef.current?.focus();
+      workspaceRenameInputRef.current?.select();
+    }, 20);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [workspaceRenameTarget]);
+
 
   useEffect(() => {
     if (!assistantCooldownUntil) {
@@ -3357,14 +3375,28 @@ export const CanvasWorkspace = () => {
     }
   };
 
-  const handleRenameWorkspace = async (workspaceIdToRename: string) => {
+  const handleRenameWorkspace = (workspaceIdToRename: string) => {
     const workspace = workspaceList.find((entry) => entry.id === workspaceIdToRename);
     if (!workspace) {
       return;
     }
 
-    const nextTitle = window.prompt(text.canvas.workspace.renameCanvasTabPrompt, workspace.title)?.trim();
-    if (!nextTitle || nextTitle === workspace.title) {
+    setContextMenu(null);
+    setWorkspaceRenameTarget({
+      draft: workspace.title,
+      id: workspace.id,
+      title: workspace.title,
+    });
+  };
+
+  const handleConfirmWorkspaceRename = async () => {
+    if (!workspaceRenameTarget) {
+      return;
+    }
+
+    const nextTitle = workspaceRenameTarget.draft.trim();
+    if (!nextTitle || nextTitle === workspaceRenameTarget.title) {
+      setWorkspaceRenameTarget(null);
       return;
     }
 
@@ -3373,9 +3405,10 @@ export const CanvasWorkspace = () => {
         values: {
           title: nextTitle,
         },
-        workspaceId: workspaceIdToRename,
+        workspaceId: workspaceRenameTarget.id,
       });
 
+      setWorkspaceRenameTarget(null);
       toast.success(text.canvas.workspace.canvasTabRenamed);
     } catch (error) {
       const message = error instanceof Error ? error.message : text.canvas.workspace.canvasTabRenameFailed;
@@ -4020,6 +4053,14 @@ export const CanvasWorkspace = () => {
     if (contextMenu.kind === 'workspace') {
       return [
         {
+          description: 'Rename this project tab.',
+          icon: PenSquare,
+          label: 'Rename workspace',
+          onSelect: () => {
+            handleRenameWorkspace(contextMenu.workspaceId);
+          },
+        },
+        {
           description: text.canvas.workspace.deleteWorkspaceDescription,
           icon: Trash2,
           label: text.canvas.workspace.deleteWorkspace,
@@ -4268,10 +4309,7 @@ export const CanvasWorkspace = () => {
           setSidebarCollapsed((current) => !current);
         }}
         onRenameWorkspace={(workspaceIdToRename) => {
-          void handleRenameWorkspace(workspaceIdToRename).catch((error) => {
-            const message = error instanceof Error ? error.message : 'The canvas tab could not be renamed.';
-            toast.error(message);
-          });
+          handleRenameWorkspace(workspaceIdToRename);
         }}
         selectedCollectionId={selectedCollectionId}
         selectedNodeId={selectedNodeId}
@@ -4279,6 +4317,70 @@ export const CanvasWorkspace = () => {
         textNodes={textNodes}
         workspaces={workspaceList}
       />
+
+      {workspaceRenameTarget ? (
+        <div className="fixed inset-0 z-[140] flex items-center justify-center px-4 py-6">
+          <button
+            type="button"
+            aria-label="Close workspace rename dialog"
+            className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
+            onClick={() => setWorkspaceRenameTarget(null)}
+          />
+          <div className="sf-canvas-panel relative z-[141] w-full max-w-[420px] rounded-[24px] border border-white/[0.08] bg-[color:var(--sf-panel)] p-5 shadow-[0_28px_120px_-40px_rgba(0,0,0,0.65)]">
+            <div>
+              <h3 className="text-[1.05rem] font-semibold tracking-tight text-foreground">Rename workspace</h3>
+              <p className="mt-2 text-sm leading-6 text-muted">Choose a clearer project name for this workspace.</p>
+            </div>
+
+            <label className="mt-4 grid gap-2.5">
+              <span className="text-[11px] font-medium uppercase tracking-[0.24em] text-muted">Workspace name</span>
+              <input
+                ref={workspaceRenameInputRef}
+                value={workspaceRenameTarget.draft}
+                onChange={(event) =>
+                  setWorkspaceRenameTarget((current) =>
+                    current
+                      ? {
+                          ...current,
+                          draft: event.target.value,
+                        }
+                      : current,
+                  )
+                }
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void handleConfirmWorkspaceRename();
+                  }
+
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    setWorkspaceRenameTarget(null);
+                  }
+                }}
+                className="sf-canvas-input h-12 rounded-[18px] px-4 text-sm sf-allow-select"
+              />
+            </label>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setWorkspaceRenameTarget(null)}
+                className="inline-flex items-center justify-center rounded-[12px] border border-white/[0.08] bg-white/[0.04] px-3.5 py-2 text-sm font-medium text-foreground transition hover:border-white/[0.14] hover:bg-white/[0.06]"
+              >
+                {text.common.close}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmWorkspaceRename()}
+                className="inline-flex items-center justify-center rounded-[12px] border border-[color:var(--sf-accent)] bg-[color:var(--sf-accent-soft)] px-3.5 py-2 text-sm font-semibold text-foreground transition hover:brightness-[1.04]"
+              >
+                Save workspace
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <ConfirmDialog
         open={Boolean(workspaceDeleteTarget)}
