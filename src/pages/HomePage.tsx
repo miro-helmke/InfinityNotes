@@ -4,8 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import infinityNotesLogo from '@/assets/logo-trasnparent.png';
+import { ConfirmDialog } from '@/components';
 import { useWorkspacesQuery, useWorkspaceMutations } from '@/hooks/use-canvas';
 import { useAuth } from '@/hooks/use-auth';
+import { useI18n } from '@/lib/i18n';
 
 const createNextProjectTitle = (existingTitles: string[]) => {
   const baseTitle = 'New Project';
@@ -24,10 +26,12 @@ const createNextProjectTitle = (existingTitles: string[]) => {
 
 export const HomePage = ({ skipSplash = false }: { skipSplash?: boolean }) => {
   const navigate = useNavigate();
+  const { text } = useI18n();
   const { isLoading: authLoading, user } = useAuth();
   const workspacesQuery = useWorkspacesQuery();
   const workspaceMutations = useWorkspaceMutations();
   const [splashComplete, setSplashComplete] = useState(skipSplash);
+  const [workspacePendingDelete, setWorkspacePendingDelete] = useState<{ id: string; title: string } | null>(null);
   const splashStartedAtRef = useRef(performance.now());
   const workspaces = useMemo(() => workspacesQuery.data ?? [], [workspacesQuery.data]);
   const isLoading = authLoading || workspacesQuery.isLoading;
@@ -79,21 +83,34 @@ export const HomePage = ({ skipSplash = false }: { skipSplash?: boolean }) => {
     }
   };
 
-  const handleDeleteWorkspace = async (workspaceId: string, workspaceTitle: string) => {
-    const confirmed = window.confirm(`Delete "${workspaceTitle}" and all of its canvas data?`);
-    if (!confirmed) {
+  const handleDeleteWorkspace = async () => {
+    if (!workspacePendingDelete) {
       return;
     }
 
     try {
-      await workspaceMutations.deleteWorkspace.mutateAsync(workspaceId);
+      await workspaceMutations.deleteWorkspace.mutateAsync(workspacePendingDelete.id);
       toast.success('Project deleted.');
+      setWorkspacePendingDelete(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The project could not be deleted.');
     }
   };
+  const closeDeleteWorkspaceDialog = () => {
+    setWorkspacePendingDelete(null);
+  };
   return (
     <div className="sf-canvas-shell relative h-screen overflow-hidden text-foreground">
+      <ConfirmDialog
+        open={Boolean(workspacePendingDelete)}
+        title={text.canvas.workspace.deleteWorkspace}
+        description={workspacePendingDelete ? text.canvas.workspace.workspaceDeleteConfirm(workspacePendingDelete.title) : ''}
+        confirmLabel={text.canvas.workspace.deleteWorkspace}
+        cancelLabel={text.common.close}
+        tone="danger"
+        onCancel={closeDeleteWorkspaceDialog}
+        onConfirm={() => void handleDeleteWorkspace()}
+      />
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(var(--color-accent),0.12),transparent_22%),radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.08),transparent_24%)]" />
         <div className="absolute inset-0 opacity-75" style={{ backgroundImage: 'var(--sf-canvas-board-aura)' }} />
@@ -242,7 +259,7 @@ export const HomePage = ({ skipSplash = false }: { skipSplash?: boolean }) => {
                             </button>
                             <button
                               type="button"
-                              onClick={() => void handleDeleteWorkspace(workspace.id, workspace.title)}
+                              onClick={() => setWorkspacePendingDelete({ id: workspace.id, title: workspace.title })}
                               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-transparent text-muted transition hover:border-white/[0.08] hover:text-rose-300"
                               title="Delete project"
                             >

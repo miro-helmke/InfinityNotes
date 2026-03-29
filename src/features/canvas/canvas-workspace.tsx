@@ -40,6 +40,7 @@ import {
   useProjectAssistantMutations,
   useProjectOverviewQuery,
 } from '@/hooks/use-project-assistant';
+import { ConfirmDialog } from '@/components';
 import { useI18n } from '@/lib/i18n';
 import type { CanvasItem, Note, Task } from '@/types/domain';
 
@@ -543,6 +544,7 @@ export const CanvasWorkspace = () => {
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [workspaceDeleteTarget, setWorkspaceDeleteTarget] = useState<{ id: string; title: string } | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [viewport, setViewport] = useState<CanvasViewport>(INITIAL_VIEWPORT);
 
@@ -3092,19 +3094,23 @@ export const CanvasWorkspace = () => {
     }
   };
 
-  const handleDeleteWorkspace = async (workspaceIdToDelete: string) => {
+  const requestDeleteWorkspace = (workspaceIdToDelete: string) => {
     const workspace = workspaceList.find((entry) => entry.id === workspaceIdToDelete);
     if (!workspace) {
       return;
     }
 
-    const confirmed = window.confirm(text.canvas.workspace.workspaceDeleteConfirm(workspace.title));
-    if (!confirmed) {
+    setContextMenu(null);
+    setWorkspaceDeleteTarget({ id: workspace.id, title: workspace.title });
+  };
+
+  const handleDeleteWorkspace = async () => {
+    if (!workspaceDeleteTarget) {
       return;
     }
 
     try {
-      const fallbackWorkspace = await workspaceMutations.deleteWorkspace.mutateAsync(workspaceIdToDelete);
+      const fallbackWorkspace = await workspaceMutations.deleteWorkspace.mutateAsync(workspaceDeleteTarget.id);
 
       setContextMenu(null);
       setEditingNodeId(null);
@@ -3112,12 +3118,13 @@ export const CanvasWorkspace = () => {
       setSelectedNodeId(null);
       setSelectedNodeIds([]);
       setActiveThreadId(null);
+      setWorkspaceDeleteTarget(null);
 
-      if (workspaceId === workspaceIdToDelete) {
+      if (workspaceId === workspaceDeleteTarget.id) {
         setActiveWorkspaceId(fallbackWorkspace.id);
       }
 
-      toast.success(text.canvas.workspace.workspaceDeleted(workspace.title));
+      toast.success(text.canvas.workspace.workspaceDeleted(workspaceDeleteTarget.title));
     } catch (error) {
       const message =
         error instanceof Error ? error.message : text.canvas.workspace.workspaceDeleteFailed;
@@ -3728,7 +3735,7 @@ export const CanvasWorkspace = () => {
           icon: Trash2,
           label: text.canvas.workspace.deleteWorkspace,
           onSelect: () => {
-            void handleDeleteWorkspace(contextMenu.workspaceId);
+            requestDeleteWorkspace(contextMenu.workspaceId);
           },
           tone: 'danger',
         },
@@ -3982,6 +3989,17 @@ export const CanvasWorkspace = () => {
         taskNodes={taskNodes}
         textNodes={textNodes}
         workspaces={workspaceList}
+      />
+
+      <ConfirmDialog
+        open={Boolean(workspaceDeleteTarget)}
+        title={text.canvas.workspace.deleteWorkspace}
+        description={workspaceDeleteTarget ? text.canvas.workspace.workspaceDeleteConfirm(workspaceDeleteTarget.title) : ''}
+        confirmLabel={text.canvas.workspace.deleteWorkspace}
+        cancelLabel={text.common.close}
+        tone="danger"
+        onCancel={() => setWorkspaceDeleteTarget(null)}
+        onConfirm={() => void handleDeleteWorkspace()}
       />
 
       <CanvasSearchBar
