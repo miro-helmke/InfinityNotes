@@ -44,7 +44,6 @@ pub struct AppConfigRecord {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct AppConfigUpdateValues {
     pub gemini_api_key: Option<String>,
     pub gemini_model: Option<String>,
