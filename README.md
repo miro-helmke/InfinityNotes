@@ -96,7 +96,7 @@ infinityNotes will try those common paths automatically when starting the orches
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/miro187/InfinityNotes.git
+git clone https://github.com/miro-helmke/InfinityNotes.git
 cd InfinityNotes
 ```
 
